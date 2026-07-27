@@ -1,0 +1,6 @@
+node_modules/
+commissionos.db
+commissionos.db-shm
+commissionos.db-wal
+*.zip
+.DS_Store
