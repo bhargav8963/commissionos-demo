@@ -1,0 +1,62 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: commissionos
+          POSTGRES_PASSWORD: commissionos
+          POSTGRES_DB: commissionos
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U commissionos -d commissionos"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://commissionos:commissionos@localhost:5433/commissionos
+      TEST_DATABASE_URL: postgres://commissionos:commissionos@localhost:5433/commissionos_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint (parse check over all tracked JS)
+        run: npm run lint
+
+      - name: Dependency audit
+        # Fails the build on CRITICAL advisories. The current HIGH findings are
+        # transitive through exceljs' zip/glob chain with no non-breaking fix
+        # available (the only remedy npm offers is exceljs@3, a major
+        # downgrade). They are not reachable: no user input reaches a glob
+        # pattern, and we only ever READ workbooks. Revisit when exceljs ships
+        # an updated archiver.
+        run: npm run audit
+
+      - name: Migrate dev schema
+        run: npm run migrate
+
+      - name: Create + migrate test database
+        run: |
+          PGPASSWORD=commissionos psql -h localhost -p 5433 -U commissionos -d commissionos \
+            -c 'CREATE DATABASE commissionos_test'
+          npm run migrate:test
+
+      - name: Test (node --test)
+        run: npm test
+
+      - name: Engine benchmark (ratchet)
+        run: npm run bench

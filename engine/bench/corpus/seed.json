@@ -1,0 +1,1071 @@
+{
+  "name": "seed",
+  "description": "CommissionOS seed dataset (engine/bench/extract-seed.js). Truth = the 53 mapped seed pairs.",
+  "schedule": [
+    {
+      "design_point_id": 1,
+      "name": "CH-01_CHWST",
+      "description": "Chilled Water Supply Temp",
+      "expected_type": "AI",
+      "expected_units": "°F",
+      "equipment_tag": "CH-01"
+    },
+    {
+      "design_point_id": 2,
+      "name": "CH-01_CHWRT",
+      "description": "Chilled Water Return Temp",
+      "expected_type": "AI",
+      "expected_units": "°F",
+      "equipment_tag": "CH-01"
+    },
+    {
+      "design_point_id": 3,
+      "name": "CH-01_EVAP_DP",
+      "description": "Evaporator Differential Pressure",
+      "expected_type": "AI",
+      "expected_units": "PSI",
+      "equipment_tag": "CH-01"
+    },
+    {
+      "design_point_id": 4,
+      "name": "CH-01_COND_DP",
+      "description": "Condenser Differential Pressure",
+      "expected_type": "AI",
+      "expected_units": "PSI",
+      "equipment_tag": "CH-01"
+    },
+    {
+      "design_point_id": 5,
+      "name": "CH-01_RLA",
+      "description": "Percent Rated Load Amps",
+      "expected_type": "AI",
+      "expected_units": "%",
+      "equipment_tag": "CH-01"
+    },
+    {
+      "design_point_id": 6,
+      "name": "CH-01_KW",
+      "description": "Chiller Power",
+      "expected_type": "AI",
+      "expected_units": "kW",
+      "equipment_tag": "CH-01"
+    },
+    {
+      "design_point_id": 7,
+      "name": "CH-01_SS",
+      "description": "Chiller Run Status",
+      "expected_type": "BI",
+      "expected_units": "",
+      "equipment_tag": "CH-01"
+    },
+    {
+      "design_point_id": 8,
+      "name": "CH-01_FAULT",
+      "description": "Chiller Fault Alarm",
+      "expected_type": "BI",
+      "expected_units": "",
+      "equipment_tag": "CH-01"
+    },
+    {
+      "design_point_id": 9,
+      "name": "CH-01_CHWF_SP",
+      "description": "Chilled Water Flow Setpoint",
+      "expected_type": "AV",
+      "expected_units": "GPM",
+      "equipment_tag": "CH-01"
+    },
+    {
+      "design_point_id": 10,
+      "name": "CH-02_CHWST",
+      "description": "Chilled Water Supply Temp",
+      "expected_type": "AI",
+      "expected_units": "°F",
+      "equipment_tag": "CH-02"
+    },
+    {
+      "design_point_id": 11,
+      "name": "CH-02_CHWRT",
+      "description": "Chilled Water Return Temp",
+      "expected_type": "AI",
+      "expected_units": "°F",
+      "equipment_tag": "CH-02"
+    },
+    {
+      "design_point_id": 12,
+      "name": "CH-02_EVAP_DP",
+      "description": "Evaporator Differential Pressure",
+      "expected_type": "AI",
+      "expected_units": "PSI",
+      "equipment_tag": "CH-02"
+    },
+    {
+      "design_point_id": 13,
+      "name": "CH-02_COND_DP",
+      "description": "Condenser Differential Pressure",
+      "expected_type": "AI",
+      "expected_units": "PSI",
+      "equipment_tag": "CH-02"
+    },
+    {
+      "design_point_id": 14,
+      "name": "CH-02_RLA",
+      "description": "Percent Rated Load Amps",
+      "expected_type": "AI",
+      "expected_units": "%",
+      "equipment_tag": "CH-02"
+    },
+    {
+      "design_point_id": 15,
+      "name": "CH-02_KW",
+      "description": "Chiller Power",
+      "expected_type": "AI",
+      "expected_units": "kW",
+      "equipment_tag": "CH-02"
+    },
+    {
+      "design_point_id": 16,
+      "name": "CH-02_SS",
+      "description": "Chiller Run Status",
+      "expected_type": "BI",
+      "expected_units": "",
+      "equipment_tag": "CH-02"
+    },
+    {
+      "design_point_id": 17,
+      "name": "CH-02_FAULT",
+      "description": "Chiller Fault Alarm",
+      "expected_type": "BI",
+      "expected_units": "",
+      "equipment_tag": "CH-02"
+    },
+    {
+      "design_point_id": 18,
+      "name": "CH-02_CHWF_SP",
+      "description": "Chilled Water Flow Setpoint",
+      "expected_type": "AV",
+      "expected_units": "GPM",
+      "equipment_tag": "CH-02"
+    },
+    {
+      "design_point_id": 19,
+      "name": "CRAH-2-01_SAT",
+      "description": "Supply Air Temp",
+      "expected_type": "AI",
+      "expected_units": "°F",
+      "equipment_tag": "CRAH-2-01"
+    },
+    {
+      "design_point_id": 20,
+      "name": "CRAH-2-01_RAT",
+      "description": "Return Air Temp",
+      "expected_type": "AI",
+      "expected_units": "°F",
+      "equipment_tag": "CRAH-2-01"
+    },
+    {
+      "design_point_id": 21,
+      "name": "CRAH-2-01_RH",
+      "description": "Return Air Relative Humidity",
+      "expected_type": "AI",
+      "expected_units": "%RH",
+      "equipment_tag": "CRAH-2-01"
+    },
+    {
+      "design_point_id": 22,
+      "name": "CRAH-2-01_FAN_SS",
+      "description": "Fan Start/Stop Status",
+      "expected_type": "BI",
+      "expected_units": "",
+      "equipment_tag": "CRAH-2-01"
+    },
+    {
+      "design_point_id": 23,
+      "name": "CRAH-2-01_VFD_SPD",
+      "description": "Fan VFD Speed Feedback",
+      "expected_type": "AI",
+      "expected_units": "Hz",
+      "equipment_tag": "CRAH-2-01"
+    },
+    {
+      "design_point_id": 24,
+      "name": "CRAH-2-01_CW_VLV",
+      "description": "Chilled Water Valve Command",
+      "expected_type": "AO",
+      "expected_units": "%",
+      "equipment_tag": "CRAH-2-01"
+    },
+    {
+      "design_point_id": 25,
+      "name": "CRAH-2-01_PWR",
+      "description": "Fan Power",
+      "expected_type": "AI",
+      "expected_units": "kW",
+      "equipment_tag": "CRAH-2-01"
+    },
+    {
+      "design_point_id": 26,
+      "name": "CRAH-2-02_SAT",
+      "description": "Supply Air Temp",
+      "expected_type": "AI",
+      "expected_units": "°F",
+      "equipment_tag": "CRAH-2-02"
+    },
+    {
+      "design_point_id": 27,
+      "name": "CRAH-2-02_RAT",
+      "description": "Return Air Temp",
+      "expected_type": "AI",
+      "expected_units": "°F",
+      "equipment_tag": "CRAH-2-02"
+    },
+    {
+      "design_point_id": 28,
+      "name": "CRAH-2-02_RH",
+      "description": "Return Air Relative Humidity",
+      "expected_type": "AI",
+      "expected_units": "%RH",
+      "equipment_tag": "CRAH-2-02"
+    },
+    {
+      "design_point_id": 29,
+      "name": "CRAH-2-02_FAN_SS",
+      "description": "Fan Start/Stop Status",
+      "expected_type": "BI",
+      "expected_units": "",
+      "equipment_tag": "CRAH-2-02"
+    },
+    {
+      "design_point_id": 30,
+      "name": "CRAH-2-02_VFD_SPD",
+      "description": "Fan VFD Speed Feedback",
+      "expected_type": "AI",
+      "expected_units": "Hz",
+      "equipment_tag": "CRAH-2-02"
+    },
+    {
+      "design_point_id": 31,
+      "name": "CRAH-2-02_CW_VLV",
+      "description": "Chilled Water Valve Command",
+      "expected_type": "AO",
+      "expected_units": "%",
+      "equipment_tag": "CRAH-2-02"
+    },
+    {
+      "design_point_id": 32,
+      "name": "CRAH-2-02_PWR",
+      "description": "Fan Power",
+      "expected_type": "AI",
+      "expected_units": "kW",
+      "equipment_tag": "CRAH-2-02"
+    },
+    {
+      "design_point_id": 33,
+      "name": "CRAH-2-03_SAT",
+      "description": "Supply Air Temp",
+      "expected_type": "AI",
+      "expected_units": "°F",
+      "equipment_tag": "CRAH-2-03"
+    },
+    {
+      "design_point_id": 34,
+      "name": "CRAH-2-03_RAT",
+      "description": "Return Air Temp",
+      "expected_type": "AI",
+      "expected_units": "°F",
+      "equipment_tag": "CRAH-2-03"
+    },
+    {
+      "design_point_id": 35,
+      "name": "CRAH-2-03_RH",
+      "description": "Return Air Relative Humidity",
+      "expected_type": "AI",
+      "expected_units": "%RH",
+      "equipment_tag": "CRAH-2-03"
+    },
+    {
+      "design_point_id": 36,
+      "name": "CRAH-2-03_FAN_SS",
+      "description": "Fan Start/Stop Status",
+      "expected_type": "BI",
+      "expected_units": "",
+      "equipment_tag": "CRAH-2-03"
+    },
+    {
+      "design_point_id": 37,
+      "name": "CRAH-2-03_VFD_SPD",
+      "description": "Fan VFD Speed Feedback",
+      "expected_type": "AI",
+      "expected_units": "Hz",
+      "equipment_tag": "CRAH-2-03"
+    },
+    {
+      "design_point_id": 38,
+      "name": "CRAH-2-03_CW_VLV",
+      "description": "Chilled Water Valve Command",
+      "expected_type": "AO",
+      "expected_units": "%",
+      "equipment_tag": "CRAH-2-03"
+    },
+    {
+      "design_point_id": 39,
+      "name": "CRAH-2-03_PWR",
+      "description": "Fan Power",
+      "expected_type": "AI",
+      "expected_units": "kW",
+      "equipment_tag": "CRAH-2-03"
+    },
+    {
+      "design_point_id": 40,
+      "name": "CRAH-2-04_SAT",
+      "description": "Supply Air Temp",
+      "expected_type": "AI",
+      "expected_units": "°F",
+      "equipment_tag": "CRAH-2-04"
+    },
+    {
+      "design_point_id": 41,
+      "name": "CRAH-2-04_RAT",
+      "description": "Return Air Temp",
+      "expected_type": "AI",
+      "expected_units": "°F",
+      "equipment_tag": "CRAH-2-04"
+    },
+    {
+      "design_point_id": 42,
+      "name": "CRAH-2-04_RH",
+      "description": "Return Air Relative Humidity",
+      "expected_type": "AI",
+      "expected_units": "%RH",
+      "equipment_tag": "CRAH-2-04"
+    },
+    {
+      "design_point_id": 43,
+      "name": "CRAH-2-04_FAN_SS",
+      "description": "Fan Start/Stop Status",
+      "expected_type": "BI",
+      "expected_units": "",
+      "equipment_tag": "CRAH-2-04"
+    },
+    {
+      "design_point_id": 44,
+      "name": "CRAH-2-04_VFD_SPD",
+      "description": "Fan VFD Speed Feedback",
+      "expected_type": "AI",
+      "expected_units": "Hz",
+      "equipment_tag": "CRAH-2-04"
+    },
+    {
+      "design_point_id": 45,
+      "name": "CRAH-2-04_CW_VLV",
+      "description": "Chilled Water Valve Command",
+      "expected_type": "AO",
+      "expected_units": "%",
+      "equipment_tag": "CRAH-2-04"
+    },
+    {
+      "design_point_id": 46,
+      "name": "CRAH-2-04_PWR",
+      "description": "Fan Power",
+      "expected_type": "AI",
+      "expected_units": "kW",
+      "equipment_tag": "CRAH-2-04"
+    },
+    {
+      "design_point_id": 47,
+      "name": "GEN-01_KW",
+      "description": "Generator Total Power",
+      "expected_type": "AI",
+      "expected_units": "kW",
+      "equipment_tag": "GEN-01"
+    },
+    {
+      "design_point_id": 48,
+      "name": "GEN-01_GEN_SS",
+      "description": "Generator Run Status",
+      "expected_type": "BI",
+      "expected_units": "",
+      "equipment_tag": "GEN-01"
+    },
+    {
+      "design_point_id": 49,
+      "name": "GEN-01_FUEL_LVL",
+      "description": "Fuel Tank Level",
+      "expected_type": "AI",
+      "expected_units": "%",
+      "equipment_tag": "GEN-01"
+    },
+    {
+      "design_point_id": 50,
+      "name": "GEN-01_BLOCK_TEMP",
+      "description": "Engine Block Temp",
+      "expected_type": "AI",
+      "expected_units": "°F",
+      "equipment_tag": "GEN-01"
+    },
+    {
+      "design_point_id": 51,
+      "name": "GEN-02_KW",
+      "description": "Generator Total Power",
+      "expected_type": "AI",
+      "expected_units": "kW",
+      "equipment_tag": "GEN-02"
+    },
+    {
+      "design_point_id": 52,
+      "name": "GEN-02_GEN_SS",
+      "description": "Generator Run Status",
+      "expected_type": "BI",
+      "expected_units": "",
+      "equipment_tag": "GEN-02"
+    },
+    {
+      "design_point_id": 53,
+      "name": "GEN-02_FUEL_LVL",
+      "description": "Fuel Tank Level",
+      "expected_type": "AI",
+      "expected_units": "%",
+      "equipment_tag": "GEN-02"
+    },
+    {
+      "design_point_id": 54,
+      "name": "GEN-02_BLOCK_TEMP",
+      "description": "Engine Block Temp",
+      "expected_type": "AI",
+      "expected_units": "°F",
+      "equipment_tag": "GEN-02"
+    },
+    {
+      "design_point_id": 55,
+      "name": "UPS-01_BYPASS_SS",
+      "description": "Static Bypass Status",
+      "expected_type": "BI",
+      "expected_units": "",
+      "equipment_tag": "UPS-01"
+    },
+    {
+      "design_point_id": 56,
+      "name": "UPS-01_BATT_V",
+      "description": "Battery String Voltage",
+      "expected_type": "AI",
+      "expected_units": "V",
+      "equipment_tag": "UPS-01"
+    },
+    {
+      "design_point_id": 57,
+      "name": "UPS-01_LOAD_PCT",
+      "description": "UPS Load Percent",
+      "expected_type": "AI",
+      "expected_units": "%",
+      "equipment_tag": "UPS-01"
+    },
+    {
+      "design_point_id": 58,
+      "name": "UPS-01_INPUT_V",
+      "description": "Input Voltage L-L",
+      "expected_type": "AI",
+      "expected_units": "V",
+      "equipment_tag": "UPS-01"
+    },
+    {
+      "design_point_id": 59,
+      "name": "PDU-2-01_AMPS",
+      "description": "PDU Output Current",
+      "expected_type": "AI",
+      "expected_units": "A",
+      "equipment_tag": "PDU-2-01"
+    },
+    {
+      "design_point_id": 60,
+      "name": "PDU-2-01_KW",
+      "description": "PDU Real Power",
+      "expected_type": "AI",
+      "expected_units": "kW",
+      "equipment_tag": "PDU-2-01"
+    },
+    {
+      "design_point_id": 61,
+      "name": "PDU-2-01_VOLT_V",
+      "description": "PDU Output Voltage L-L",
+      "expected_type": "AI",
+      "expected_units": "V",
+      "equipment_tag": "PDU-2-01"
+    }
+  ],
+  "live": [
+    {
+      "live_point_id": 1,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CH01.CHW.ST",
+      "raw_description": "Chilled Water Supply Temp",
+      "normalized_units": "°F"
+    },
+    {
+      "live_point_id": 2,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CH01.CHW.RT",
+      "raw_description": "Chilled Water Return Temp",
+      "normalized_units": "°F"
+    },
+    {
+      "live_point_id": 3,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CH01.EVAP.DP",
+      "raw_description": "Evaporator Differential Pressure",
+      "normalized_units": "PSI"
+    },
+    {
+      "live_point_id": 4,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CH01.COND.DP",
+      "raw_description": "Condenser Differential Pressure",
+      "normalized_units": "PSI"
+    },
+    {
+      "live_point_id": 5,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CH01.RLA",
+      "raw_description": "Percent Rated Load Amps",
+      "normalized_units": "%"
+    },
+    {
+      "live_point_id": 6,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CH01.KW",
+      "raw_description": "Chiller Power",
+      "normalized_units": "kW"
+    },
+    {
+      "live_point_id": 7,
+      "live_device_id": 1,
+      "object_type": "BI",
+      "raw_name": "CH01.STATUS",
+      "raw_description": "Chiller Run Status",
+      "normalized_units": ""
+    },
+    {
+      "live_point_id": 8,
+      "live_device_id": 1,
+      "object_type": "BI",
+      "raw_name": "CH01.ALM",
+      "raw_description": "Chiller Fault Alarm",
+      "normalized_units": ""
+    },
+    {
+      "live_point_id": 9,
+      "live_device_id": 1,
+      "object_type": "AV",
+      "raw_name": "CH01.CHWF.SP",
+      "raw_description": "Chilled Water Flow Setpoint",
+      "normalized_units": "GPM"
+    },
+    {
+      "live_point_id": 10,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CH02.CHW.ST",
+      "raw_description": "Chilled Water Supply Temp",
+      "normalized_units": "°F"
+    },
+    {
+      "live_point_id": 11,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CH02.CHW.RT",
+      "raw_description": "Chilled Water Return Temp",
+      "normalized_units": "°F"
+    },
+    {
+      "live_point_id": 12,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CH02.EVAP.DP",
+      "raw_description": "Evaporator Differential Pressure",
+      "normalized_units": "PSI"
+    },
+    {
+      "live_point_id": 13,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CH02.RLA",
+      "raw_description": "Percent Rated Load Amps",
+      "normalized_units": "%"
+    },
+    {
+      "live_point_id": 14,
+      "live_device_id": 1,
+      "object_type": "BI",
+      "raw_name": "CH02.STATUS",
+      "raw_description": "Chiller Run Status",
+      "normalized_units": ""
+    },
+    {
+      "live_point_id": 15,
+      "live_device_id": 1,
+      "object_type": "BI",
+      "raw_name": "CH02.ALM",
+      "raw_description": "Chiller Fault Alarm",
+      "normalized_units": ""
+    },
+    {
+      "live_point_id": 16,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CRAH2_01.SAT",
+      "raw_description": "Supply Air Temp",
+      "normalized_units": "°F"
+    },
+    {
+      "live_point_id": 17,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CRAH2_01.RAT",
+      "raw_description": "Return Air Temp",
+      "normalized_units": "°F"
+    },
+    {
+      "live_point_id": 18,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CRAH2_01.RH",
+      "raw_description": "Return Air Relative Humidity",
+      "normalized_units": "%RH"
+    },
+    {
+      "live_point_id": 19,
+      "live_device_id": 1,
+      "object_type": "BI",
+      "raw_name": "CRAH2_01.FANSS",
+      "raw_description": "Fan Start/Stop Status",
+      "normalized_units": ""
+    },
+    {
+      "live_point_id": 20,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CRAH2_01.VFDSPD",
+      "raw_description": "Fan VFD Speed Feedback",
+      "normalized_units": "Hz"
+    },
+    {
+      "live_point_id": 21,
+      "live_device_id": 1,
+      "object_type": "AO",
+      "raw_name": "CRAH2_01.CWVLV",
+      "raw_description": "Chilled Water Valve Command",
+      "normalized_units": "%"
+    },
+    {
+      "live_point_id": 22,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CRAH2_01.PWR",
+      "raw_description": "Fan Power",
+      "normalized_units": "kW"
+    },
+    {
+      "live_point_id": 23,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CRAH2_02.SAT",
+      "raw_description": "Supply Air Temp",
+      "normalized_units": "°F"
+    },
+    {
+      "live_point_id": 24,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CRAH2_02.RAT",
+      "raw_description": "Return Air Temp",
+      "normalized_units": "°F"
+    },
+    {
+      "live_point_id": 25,
+      "live_device_id": 1,
+      "object_type": "BI",
+      "raw_name": "CRAH2_02.FANSS",
+      "raw_description": "Fan Start/Stop Status",
+      "normalized_units": ""
+    },
+    {
+      "live_point_id": 26,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CRAH2_02.VFDSPD",
+      "raw_description": "Fan VFD Speed Feedback",
+      "normalized_units": "Hz"
+    },
+    {
+      "live_point_id": 27,
+      "live_device_id": 1,
+      "object_type": "AO",
+      "raw_name": "CRAH2_02.CWVLV",
+      "raw_description": "Chilled Water Valve Command",
+      "normalized_units": "%"
+    },
+    {
+      "live_point_id": 28,
+      "live_device_id": 2,
+      "object_type": "AI",
+      "raw_name": "CRAH2_03.SAT",
+      "raw_description": "Supply Air Temp",
+      "normalized_units": "°F"
+    },
+    {
+      "live_point_id": 29,
+      "live_device_id": 2,
+      "object_type": "AI",
+      "raw_name": "CRAH2_03.RAT",
+      "raw_description": "Return Air Temp",
+      "normalized_units": "°F"
+    },
+    {
+      "live_point_id": 30,
+      "live_device_id": 2,
+      "object_type": "AI",
+      "raw_name": "CRAH2_03.RH",
+      "raw_description": "Return Air Relative Humidity",
+      "normalized_units": "%RH"
+    },
+    {
+      "live_point_id": 31,
+      "live_device_id": 2,
+      "object_type": "BI",
+      "raw_name": "CRAH2_03.FANSS",
+      "raw_description": "Fan Start/Stop Status",
+      "normalized_units": ""
+    },
+    {
+      "live_point_id": 32,
+      "live_device_id": 2,
+      "object_type": "AI",
+      "raw_name": "CRAH2_03.VFDSPD",
+      "raw_description": "Fan VFD Speed Feedback",
+      "normalized_units": "Hz"
+    },
+    {
+      "live_point_id": 33,
+      "live_device_id": 2,
+      "object_type": "AI",
+      "raw_name": "CRAH2_03.PWR",
+      "raw_description": "Fan Power",
+      "normalized_units": "kW"
+    },
+    {
+      "live_point_id": 34,
+      "live_device_id": 2,
+      "object_type": "AI",
+      "raw_name": "CRAH2_04.SAT",
+      "raw_description": "Supply Air Temp",
+      "normalized_units": "°F"
+    },
+    {
+      "live_point_id": 35,
+      "live_device_id": 2,
+      "object_type": "AI",
+      "raw_name": "CRAH2_04.RAT",
+      "raw_description": "Return Air Temp",
+      "normalized_units": "°F"
+    },
+    {
+      "live_point_id": 36,
+      "live_device_id": 2,
+      "object_type": "AI",
+      "raw_name": "CRAH2_04.RH",
+      "raw_description": "Return Air Relative Humidity",
+      "normalized_units": "%RH"
+    },
+    {
+      "live_point_id": 37,
+      "live_device_id": 2,
+      "object_type": "BI",
+      "raw_name": "CRAH2_04.FANSS",
+      "raw_description": "Fan Start/Stop Status",
+      "normalized_units": ""
+    },
+    {
+      "live_point_id": 38,
+      "live_device_id": 2,
+      "object_type": "AI",
+      "raw_name": "CRAH2_04.VFDSPD",
+      "raw_description": "Fan VFD Speed Feedback",
+      "normalized_units": "Hz"
+    },
+    {
+      "live_point_id": 39,
+      "live_device_id": 2,
+      "object_type": "AO",
+      "raw_name": "CRAH2_04.CWVLV",
+      "raw_description": "Chilled Water Valve Command",
+      "normalized_units": "%"
+    },
+    {
+      "live_point_id": 40,
+      "live_device_id": 2,
+      "object_type": "AI",
+      "raw_name": "CRAH2_04.PWR",
+      "raw_description": "Fan Power",
+      "normalized_units": "kW"
+    },
+    {
+      "live_point_id": 41,
+      "live_device_id": 3,
+      "object_type": "AI",
+      "raw_name": "G1.KW_TOT",
+      "raw_description": "Generator Total Power",
+      "normalized_units": "kW"
+    },
+    {
+      "live_point_id": 42,
+      "live_device_id": 3,
+      "object_type": "BI",
+      "raw_name": "G1.SS",
+      "raw_description": "Generator Run Status",
+      "normalized_units": ""
+    },
+    {
+      "live_point_id": 43,
+      "live_device_id": 3,
+      "object_type": "AI",
+      "raw_name": "G1.FUEL",
+      "raw_description": "Fuel Tank Level",
+      "normalized_units": "%"
+    },
+    {
+      "live_point_id": 44,
+      "live_device_id": 3,
+      "object_type": "AI",
+      "raw_name": "G1.BLK_TEMP",
+      "raw_description": "Engine Block Temp",
+      "normalized_units": "°F"
+    },
+    {
+      "live_point_id": 45,
+      "live_device_id": 3,
+      "object_type": "AI",
+      "raw_name": "G2.KW_TOT",
+      "raw_description": "Generator Total Power",
+      "normalized_units": "kW"
+    },
+    {
+      "live_point_id": 46,
+      "live_device_id": 3,
+      "object_type": "BI",
+      "raw_name": "G2.SS",
+      "raw_description": "Generator Run Status",
+      "normalized_units": ""
+    },
+    {
+      "live_point_id": 47,
+      "live_device_id": 3,
+      "object_type": "AI",
+      "raw_name": "G2.BLK_TEMP",
+      "raw_description": "Engine Block Temp",
+      "normalized_units": "°F"
+    },
+    {
+      "live_point_id": 48,
+      "live_device_id": 2,
+      "object_type": "BI",
+      "raw_name": "UPS1.BYP_SS",
+      "raw_description": "Static Bypass Status",
+      "normalized_units": ""
+    },
+    {
+      "live_point_id": 49,
+      "live_device_id": 2,
+      "object_type": "AI",
+      "raw_name": "UPS1.BATT_V",
+      "raw_description": "Battery String Voltage",
+      "normalized_units": "V"
+    },
+    {
+      "live_point_id": 50,
+      "live_device_id": 2,
+      "object_type": "AI",
+      "raw_name": "UPS1.LOAD",
+      "raw_description": "UPS Load Percent",
+      "normalized_units": "%"
+    },
+    {
+      "live_point_id": 51,
+      "live_device_id": 2,
+      "object_type": "AI",
+      "raw_name": "UPS1.IN_V",
+      "raw_description": "Input Voltage L-L",
+      "normalized_units": "V"
+    },
+    {
+      "live_point_id": 52,
+      "live_device_id": 3,
+      "object_type": "AI",
+      "raw_name": "PDU2_01.AMPS",
+      "raw_description": "PDU Output Current",
+      "normalized_units": "A"
+    },
+    {
+      "live_point_id": 53,
+      "live_device_id": 3,
+      "object_type": "AI",
+      "raw_name": "PDU2_01.V",
+      "raw_description": "PDU Output Voltage L-L",
+      "normalized_units": "V"
+    },
+    {
+      "live_point_id": 54,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CH03.CHW.ST",
+      "raw_description": "Chiller 3 CHW Supply Temp (future)",
+      "normalized_units": "°F"
+    },
+    {
+      "live_point_id": 55,
+      "live_device_id": 1,
+      "object_type": "AI",
+      "raw_name": "CH03.CHW.RT",
+      "raw_description": "Chiller 3 CHW Return Temp (future)",
+      "normalized_units": "°F"
+    },
+    {
+      "live_point_id": 56,
+      "live_device_id": 1,
+      "object_type": "BI",
+      "raw_name": "BLDG2.DH2.SMOKE",
+      "raw_description": "Smoke Damper DH2",
+      "normalized_units": ""
+    },
+    {
+      "live_point_id": 57,
+      "live_device_id": 2,
+      "object_type": "AI",
+      "raw_name": "CRAH2_05.SAT",
+      "raw_description": "CRAH 5 Supply Air Temp (future)",
+      "normalized_units": "°F"
+    },
+    {
+      "live_point_id": 58,
+      "live_device_id": 2,
+      "object_type": "AI",
+      "raw_name": "MISC.TEMP_12",
+      "raw_description": "Unlabeled Temp Sensor",
+      "normalized_units": "°F"
+    },
+    {
+      "live_point_id": 59,
+      "live_device_id": 2,
+      "object_type": "AI",
+      "raw_name": "SPARE.AI_07",
+      "raw_description": "Spare Analog Input 7",
+      "normalized_units": ""
+    },
+    {
+      "live_point_id": 60,
+      "live_device_id": 3,
+      "object_type": "AI",
+      "raw_name": "PDU2_02.KW",
+      "raw_description": "PDU-2-02 Real Power (future)",
+      "normalized_units": "kW"
+    },
+    {
+      "live_point_id": 61,
+      "live_device_id": 3,
+      "object_type": "AI",
+      "raw_name": "ATS1.SRC1_A",
+      "raw_description": "ATS-1 Source 1 Amps",
+      "normalized_units": "A"
+    },
+    {
+      "live_point_id": 62,
+      "live_device_id": 3,
+      "object_type": "AI",
+      "raw_name": "ATS1.SRC2_A",
+      "raw_description": "ATS-1 Source 2 Amps",
+      "normalized_units": "A"
+    },
+    {
+      "live_point_id": 63,
+      "live_device_id": 3,
+      "object_type": "AI",
+      "raw_name": "G1.FREQ",
+      "raw_description": "Gen 1 Output Frequency",
+      "normalized_units": "Hz"
+    },
+    {
+      "live_point_id": 64,
+      "live_device_id": 3,
+      "object_type": "BI",
+      "raw_name": "TEST.POINT.01",
+      "raw_description": "Integrator Test Point",
+      "normalized_units": ""
+    },
+    {
+      "live_point_id": 65,
+      "live_device_id": 1,
+      "object_type": "AO",
+      "raw_name": "ECON.DMPR_01",
+      "raw_description": "Economizer Damper Cmd",
+      "normalized_units": "%"
+    }
+  ],
+  "truth": {
+    "CH-01_CHWF_SP": "CH01.CHWF.SP",
+    "CH-01_CHWRT": "CH01.CHW.RT",
+    "CH-01_CHWST": "CH01.CHW.ST",
+    "CH-01_COND_DP": "CH01.COND.DP",
+    "CH-01_EVAP_DP": "CH01.EVAP.DP",
+    "CH-01_FAULT": "CH01.ALM",
+    "CH-01_KW": "CH01.KW",
+    "CH-01_RLA": "CH01.RLA",
+    "CH-01_SS": "CH01.STATUS",
+    "CH-02_CHWRT": "CH02.CHW.RT",
+    "CH-02_CHWST": "CH02.CHW.ST",
+    "CH-02_EVAP_DP": "CH02.EVAP.DP",
+    "CH-02_FAULT": "CH02.ALM",
+    "CH-02_RLA": "CH02.RLA",
+    "CH-02_SS": "CH02.STATUS",
+    "CRAH-2-01_CW_VLV": "CRAH2_01.CWVLV",
+    "CRAH-2-01_FAN_SS": "CRAH2_01.FANSS",
+    "CRAH-2-01_PWR": "CRAH2_01.PWR",
+    "CRAH-2-01_RAT": "CRAH2_01.RAT",
+    "CRAH-2-01_RH": "CRAH2_01.RH",
+    "CRAH-2-01_SAT": "CRAH2_01.SAT",
+    "CRAH-2-01_VFD_SPD": "CRAH2_01.VFDSPD",
+    "CRAH-2-02_CW_VLV": "CRAH2_02.CWVLV",
+    "CRAH-2-02_FAN_SS": "CRAH2_02.FANSS",
+    "CRAH-2-02_RAT": "CRAH2_02.RAT",
+    "CRAH-2-02_SAT": "CRAH2_02.SAT",
+    "CRAH-2-02_VFD_SPD": "CRAH2_02.VFDSPD",
+    "CRAH-2-03_FAN_SS": "CRAH2_03.FANSS",
+    "CRAH-2-03_PWR": "CRAH2_03.PWR",
+    "CRAH-2-03_RAT": "CRAH2_03.RAT",
+    "CRAH-2-03_RH": "CRAH2_03.RH",
+    "CRAH-2-03_SAT": "CRAH2_03.SAT",
+    "CRAH-2-03_VFD_SPD": "CRAH2_03.VFDSPD",
+    "CRAH-2-04_CW_VLV": "CRAH2_04.CWVLV",
+    "CRAH-2-04_FAN_SS": "CRAH2_04.FANSS",
+    "CRAH-2-04_PWR": "CRAH2_04.PWR",
+    "CRAH-2-04_RAT": "CRAH2_04.RAT",
+    "CRAH-2-04_RH": "CRAH2_04.RH",
+    "CRAH-2-04_SAT": "CRAH2_04.SAT",
+    "CRAH-2-04_VFD_SPD": "CRAH2_04.VFDSPD",
+    "GEN-01_BLOCK_TEMP": "G1.BLK_TEMP",
+    "GEN-01_FUEL_LVL": "G1.FUEL",
+    "GEN-01_GEN_SS": "G1.SS",
+    "GEN-01_KW": "G1.KW_TOT",
+    "GEN-02_BLOCK_TEMP": "G2.BLK_TEMP",
+    "GEN-02_GEN_SS": "G2.SS",
+    "GEN-02_KW": "G2.KW_TOT",
+    "PDU-2-01_AMPS": "PDU2_01.AMPS",
+    "PDU-2-01_VOLT_V": "PDU2_01.V",
+    "UPS-01_BATT_V": "UPS1.BATT_V",
+    "UPS-01_BYPASS_SS": "UPS1.BYP_SS",
+    "UPS-01_INPUT_V": "UPS1.IN_V",
+    "UPS-01_LOAD_PCT": "UPS1.LOAD"
+  }
+}

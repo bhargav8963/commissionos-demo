@@ -6,9 +6,24 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = n => Number(n || 0).toLocaleString('en-US');
 const shortHash = h => (h && h.length > 10) ? h.slice(0, 4) + '…' + h.slice(-4) : (h || '—');
+/* ---------- api() shim: v1, session cookie, project prefix, problem+json ---------- */
+const API_V1 = '/api/v1';
+/* Project-relative paths ('/dashboard') are prefixed with the current project;
+   absolute API paths ('/api/v1/me', '/api/v1/auth/login') are used as-is. */
 async function api(path, opts) {
-  const r = await fetch(path, opts ? { headers: { 'Content-Type': 'application/json' }, ...opts } : undefined);
-  if (!r.ok) throw new Error(path + ' → HTTP ' + r.status);
+  const url = path.startsWith('/api/') ? path : `${API_V1}/projects/${S.project.project_id}${path}`;
+  const o = { ...(opts || {}) };
+  if (typeof o.body === 'string') o.headers = { 'Content-Type': 'application/json', ...(o.headers || {}) };
+  const r = await fetch(url, o);
+  if (!r.ok) {
+    let body = null;
+    try { body = await r.json(); } catch { /* non-JSON error body */ }
+    const err = new Error((body && body.detail) || `${path} → HTTP ${r.status}`);
+    err.status = r.status;
+    err.body = body; // problem+json extensions (needs_dispositions, validation, …)
+    if (r.status === 401) showLogin();
+    throw err;
+  }
   return r.json();
 }
 function timeAgo(ts) {
@@ -36,10 +51,11 @@ function fmtVal(v) {
 
 /* ---------- state ---------- */
 const S = {
-  project: null, actor: 'field.tech', mgr: 'cx.manager',
+  user: null, org: null, project: null, // session user, org, current project (+ project-scoped role)
   dash: null, gateways: [], ledger: [],
   equip: [], equipSel: null, committedOpen: false,
   dpDesc: {},            // design point name → description
+  imp: null,             // import wizard state (see import section)
   mappings: [], wbIdx: -1, lpMap: {},
   packages: [], curPkg: null, pkgItems: [], curItem: null,
   issues: [], issueSel: null,
@@ -47,6 +63,11 @@ const S = {
   spark: [], lastLiveAt: 0, lastLiveQuality: '—',
   offline: false, donutDrawn: false, wbLiveLp: null,
 };
+/* role helpers — the server enforces project-scoped RBAC; mirror it lightly for affordances */
+const myRole = () => (S.project && S.project.role) || (S.user && S.user.role) || null;
+const isCxM = () => myRole() === 'cx_manager';
+const canVerify = () => ['technician', 'cx_manager'].includes(myRole());
+const canTransitionIssue = to => to === 'closed' ? isCxM() : ['integrator', 'cx_manager'].includes(myRole());
 const QKEY = 'cx_event_queue';
 const getQueue = () => { try { return JSON.parse(localStorage.getItem(QKEY)) || []; } catch { return []; } };
 const setQueue = q => localStorage.setItem(QKEY, JSON.stringify(q));
@@ -58,7 +79,7 @@ function setDevice(d) {
   $('btn-desktop').classList.toggle('active', d === 'desktop');
   $('btn-tablet').classList.toggle('active', d === 'tablet');
 }
-const titles = { overview: 'Overview', design: 'Design Intent — Import Rev C', live: 'Live Points & Gateways', mapping: 'Mapping Workbench', field: 'Field Work', issues: 'Issues', records: 'Records & Ledger', settings: 'Team & Roles' };
+const titles = { overview: 'Overview', design: 'Design Intent — Schedule Import', live: 'Live Points & Gateways', mapping: 'Mapping Workbench', field: 'Field Work', issues: 'Issues', records: 'Records & Ledger', settings: 'Team & Roles' };
 function showScreen(id, el) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   $('screen-' + id).classList.add('active');
@@ -91,25 +112,80 @@ function showToast(title, sub, danger) {
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3400);
 }
 
+/* ---------- auth: login / logout / boot ---------- */
+function showLogin() { $('login-screen').style.display = 'flex'; }
+function hideLogin() {
+  $('login-screen').style.display = 'none';
+  const e = $('login-error'); if (e) e.textContent = '';
+}
+async function doLogout() {
+  try { await api('/api/v1/auth/logout', { method: 'POST', body: '{}' }); } catch { /* already signed out */ }
+  S.user = null; S.project = null;
+  showLogin();
+}
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'login-form') return;
+  e.preventDefault();
+  const btn = $('login-btn');
+  btn.disabled = true;
+  $('login-error').textContent = '';
+  try {
+    await api('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: $('login-email').value.trim().toLowerCase(), password: $('login-password').value }),
+    });
+    await boot();
+  } catch (err) {
+    $('login-error').textContent = err.message || 'Sign-in failed.';
+    showLogin();
+  } finally {
+    btn.disabled = false;
+  }
+});
+/* Boot: /me decides login screen vs app. Projects come back as {id,name,site,role}. */
+async function boot() {
+  const me = await api('/api/v1/me');
+  S.user = me.user;
+  S.org = me.org || {};
+  const pr = (me.projects || [])[0];
+  if (!pr) {
+    $('login-error').textContent = 'This account has no project membership.';
+    showLogin();
+    return;
+  }
+  S.project = { project_id: pr.project_id ?? pr.id, name: pr.name, site: pr.site, role: pr.role };
+  hideLogin();
+  renderShell();
+  await startApp();
+}
+async function startApp() {
+  updateSyncUI();
+  connectWS();
+  await loadOverview();
+  loadLive().catch(() => { });   // fills sidebar gateway pill + live count
+  await tLoadMyWork();
+  applyHash();
+}
+
 /* ---------- project / shell ---------- */
-async function loadProject() {
-  const p = await api('/api/project');
-  S.project = p;
-  const users = p.users || [];
-  const tech = users.find(u => /tech/i.test(u.role)) || users[0];
-  const mgr = users.find(u => /manager/i.test(u.role)) || users[0];
-  if (tech) S.actor = tech.full_name;
-  if (mgr) S.mgr = mgr.full_name;
+function renderShell() {
+  const p = S.project, u = S.user, org = S.org || {};
   $('proj-name').innerHTML = esc(p.name) + ' <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"/></svg>';
-  $('proj-meta').textContent = [p.site, p.org_name].filter(Boolean).join(' · ');
+  $('proj-meta').textContent = [p.site, org.name].filter(Boolean).join(' · ');
   $('topbar-crumb').textContent = p.name || 'project';
   $('device-info').textContent = [p.name, p.site, 'live'].filter(Boolean).join(' · ');
-  if (mgr) {
-    const ini = mgr.full_name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
-    $('role-avatar').textContent = ini;
-    $('role-label').textContent = prettyName(mgr.full_name) + ' — ' + prettyRole(mgr.role);
-  }
-  if (tech) $('t-user').textContent = tech.full_name + ' · ' + (tech.org || p.org_name || '');
+  const ini = String(u.full_name || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  $('role-avatar').textContent = ini;
+  $('role-label').textContent = prettyName(u.full_name) + ' — ' + prettyRole(myRole());
+  $('t-user').textContent = u.full_name + ' · ' + (org.name || '');
+  applyRoleGates();
+}
+/* Light-touch role gating: hide affordances the session role can't use (server still enforces). */
+function applyRoleGates() {
+  const grid = $('import-grid'), note = $('import-ro-note');
+  if (grid) grid.style.display = isCxM() ? '' : 'none';
+  if (note) note.style.display = isCxM() ? 'none' : '';
+  ['bulk-btn', 'rerun-btn'].forEach(id => { const b = $(id); if (b) b.style.display = isCxM() ? '' : 'none'; });
 }
 
 /* ---------- overview / dashboard ---------- */
@@ -117,13 +193,13 @@ async function loadOverview() { await Promise.all([loadDashboard(), loadFeed()])
 
 async function loadDashboard() {
   try {
-    const d = await api('/api/dashboard');
+    const d = await api('/dashboard');
     S.dash = d;
     renderStatCards(d); renderBurnup(d); renderDonut(d); renderSysbar(d); renderTech(d); renderFunnel(d);
     $('cnt-mapping').textContent = fmt((d.counts.suggested || 0) + (d.counts.proposed || 0));
     $('cnt-issues').textContent = fmt(d.counts.open_issues);
-    const sh = $('sched-head'); if (sh && !S.filePicked) sh.textContent = `points_schedule_revC.xlsx — sheet “Mech Points” · ${fmt(d.counts.design_points)} rows`;
-    const ct = $('committed-title'); if (ct) ct.textContent = `Committed schedule — Rev C · ${fmt(d.counts.design_points)} points${S.equip.length ? ' · ' + fmt(S.equip.length) + ' equipment' : ''}`;
+    const sh = $('sched-head'); if (sh && !S.imp) sh.textContent = `No schedule uploaded — click to choose a file · ${fmt(d.counts.design_points)} points committed`;
+    const ct = $('committed-title'); if (ct && !(S.imp && S.imp.label)) ct.textContent = `Committed schedule · ${fmt(d.counts.design_points)} points${S.equip.length ? ' · ' + fmt(S.equip.length) + ' equipment' : ''}`;
   } catch (e) { apiErr('dashboard')(e); }
 }
 
@@ -236,7 +312,7 @@ function renderTech(d) {
 
 async function loadFeed() {
   try {
-    const L = await api('/api/ledger');
+    const L = await api('/ledger');
     S.ledger = L.slice().sort((a, b) => b.ledger_seq - a.ledger_seq);
     $('activity-feed').innerHTML = S.ledger.slice(0, 6).map(feedItem).join('') ||
       '<div style="font-size:11px;color:var(--text-faint)">ledger empty</div>';
@@ -264,10 +340,8 @@ function feedItem(e) {
 
 /* ---------- design screen (import wizard + committed schedule browser) ---------- */
 function loadDesignShell() {
-  if (S.dash) {
-    $('sched-head').textContent && (S.filePicked || ($('sched-head').textContent = `points_schedule_revC.xlsx — sheet “Mech Points” · ${fmt(S.dash.counts.design_points)} rows`));
-    loadDashboard();
-  } else loadDashboard();
+  loadDashboard();
+  if (S.imp) { renderMappingUI(); renderValidation(); }
   if (S.committedOpen) loadDesign();
 }
 function toggleCommitted() {
@@ -276,33 +350,249 @@ function toggleCommitted() {
   $('committed-action').textContent = S.committedOpen ? 'Collapse' : 'Expand';
   if (S.committedOpen && !S.equip.length) loadDesign();
 }
-function revalidate() { showToast('Validation re-run complete', '2 errors remaining — commit still blocked'); }
-document.addEventListener('change', e => {
+
+/* ---------- import wizard → real ingestion API (cx_manager only) ---------- */
+const IMP_FIELDS = [
+  ['equipment', 'Equipment ID (required)'],
+  ['point_name', 'Point name (required)'],
+  ['description', 'Description'],
+  ['type', 'Expected point type'],
+  ['units', 'Expected units'],
+  ['system', 'System'],
+  ['location', 'Space / location'],
+];
+function setStep(n) {
+  [1, 2, 3].forEach(i => {
+    const el = $('step-' + i); if (!el) return;
+    el.classList.toggle('done', i < n);
+    el.classList.toggle('current', i === n);
+    el.querySelector('.n').textContent = i < n ? '✓' : String(i);
+  });
+}
+document.addEventListener('change', async e => {
   if (e.target.id !== 'sched-file' || !e.target.files.length) return;
   const f = e.target.files[0];
-  S.filePicked = true;
-  const setHead = rows => { $('sched-head').textContent = `${f.name} — sheet “Mech Points” · ${rows}`; };
-  if (/\.csv$/i.test(f.name)) {
-    const rd = new FileReader();
-    rd.onload = () => {
-      const lines = String(rd.result).split(/\r?\n/).filter(l => l.trim()).length;
-      setHead(fmt(Math.max(0, lines - 1)) + ' rows');
-      showToast('File loaded', `${f.name} · ${fmt(Math.max(0, lines - 1))} data rows · columns auto-detected`);
-    };
-    rd.readAsText(f);
-  } else {
-    setHead('… rows');
-    showToast('File loaded', `${f.name} · parsed server-side in the full product`);
-  }
   e.target.value = '';
+  if (!isCxM()) return showToast('Imports are Cx Manager only', 'your role cannot upload schedules', true);
+  const fd = new FormData();
+  fd.append('file', f);
+  try {
+    handleImportParsed(await api('/imports', { method: 'POST', body: fd }));
+  } catch (err) { apiErr('import upload')(err); }
+});
+function handleImportParsed(res) {
+  S.imp = {
+    import_id: res.import_id, filename: res.filename, headers: res.headers || [],
+    detected: res.detected_mapping || {}, mapping: {}, validation: null,
+    sheet: res.sheet || null, row_count: res.row_count || 0,
+    status: res.status, dispositions: {}, saveProfile: null,
+    appliedProfile: res.applied_profile || null, diff: null, label: null,
+  };
+  for (const [f] of IMP_FIELDS) {
+    const d = S.imp.detected[f];
+    S.imp.mapping[f] = d ? d.source_header : null;
+  }
+  if (res.needs_sheet_picker) {
+    renderSheetPicker(res.sheets || []);
+    setStep(1);
+    showToast('Choose a worksheet', `${res.filename} has ${res.sheets.length} sheets`);
+    return;
+  }
+  setStep(2);
+  renderMappingUI();
+  revalidate();
+  showToast('File parsed', `${res.filename} · ${fmt(res.row_count)} rows · columns auto-detected`);
+}
+function renderSheetPicker(sheets) {
+  const box = $('sheet-picker');
+  box.style.display = '';
+  box.innerHTML = `<div style="font-size:11.5px;color:var(--text-secondary);margin-bottom:8px">This workbook has multiple sheets — pick the points schedule:</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${sheets.map(s =>
+      `<button class="btn ghost sm" data-sheet="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
+  $('map-rows').innerHTML = '<div class="map-row"><span class="src-col" style="color:var(--text-faint)">waiting for sheet selection…</span><span></span><span></span><span></span></div>';
+}
+async function chooseSheet(sheet) {
+  if (!S.imp) return;
+  try {
+    const res = await api('/imports/' + S.imp.import_id + '/sheet', { method: 'PUT', body: JSON.stringify({ sheet }) });
+    handleImportParsed(res);
+    S.imp.sheet = sheet;
+    renderMappingUI();
+  } catch (e) { apiErr('sheet pick')(e); }
+}
+/* Renders the column-map card from S.imp (mapping row dropdowns ← file headers). */
+function renderMappingUI(res) {
+  const imp = S.imp; if (!imp) return;
+  if (res) {
+    if (res.headers) imp.headers = res.headers;
+    if (res.mapping) imp.mapping = res.mapping;
+    if (res.validation) imp.validation = res.validation;
+    if (res.row_count != null) imp.row_count = res.row_count;
+    if (res.applied_profile) imp.appliedProfile = res.applied_profile;
+  }
+  $('sheet-picker').style.display = 'none';
+  $('sched-head').textContent = `${imp.filename}${imp.sheet ? ` — sheet “${imp.sheet}”` : ''} · ${fmt(imp.row_count)} rows`;
+  const pt = $('profile-tag');
+  const prof = imp.saveProfile || imp.appliedProfile;
+  pt.style.display = prof ? '' : 'none';
+  if (prof) pt.textContent = 'profile: ' + prof;
+  $('map-rows').innerHTML = IMP_FIELDS.map(([f, label], i) => {
+    const det = imp.detected[f];
+    const cur = imp.mapping[f];
+    const conf = !cur ? '—'
+      : det && det.source_header === cur ? (det.confidence >= 1 ? 'profile' : `auto · ${Math.round(det.confidence * 100)}%`)
+      : 'manual';
+    const opts = ['<option value="">— ignore —</option>']
+      .concat(imp.headers.map(h => `<option value="${esc(h)}"${h === cur ? ' selected' : ''}>${esc(h)}</option>`)).join('');
+    return `<div class="map-row"${i === IMP_FIELDS.length - 1 ? ' style="border-bottom:none"' : ''}><select class="sel" data-field="${f}">${opts}</select><span class="arrow-c">→</span><span style="color:var(--text-secondary);font-size:11.5px">${label}</span><span class="conf-ok"${cur ? '' : ' style="color:var(--text-faint)"'}>${conf}</span></div>`;
+  }).join('');
+}
+/* Mapping dropdown edits → PUT /imports/:id/mapping → real validation report. */
+document.addEventListener('change', e => {
+  const f = e.target.dataset && e.target.dataset.field;
+  if (!f || !S.imp) return;
+  S.imp.mapping[f] = e.target.value || null;
+  renderMappingUI(); // refresh detection labels immediately
+  pushMapping();
+});
+async function pushMapping() {
+  const imp = S.imp; if (!imp) return;
+  const body = { mapping: imp.mapping };
+  if (imp.saveProfile) body.save_profile = imp.saveProfile;
+  try {
+    const res = await api('/imports/' + imp.import_id + '/mapping', { method: 'PUT', body: JSON.stringify(body) });
+    imp.validation = res.validation;
+    imp.status = res.status;
+    imp.mapping = res.mapping || imp.mapping;
+    if (res.saved_profile) {
+      imp.appliedProfile = res.saved_profile;
+      showToast('Profile saved', res.saved_profile + ' · applied to future uploads');
+      renderMappingUI();
+    }
+    renderValidation();
+  } catch (e) { apiErr('mapping')(e); }
+}
+function revalidate() {
+  if (!S.imp) return showToast('Nothing to validate', 'upload a schedule file first', true);
+  pushMapping();
+}
+function renderValidation() {
+  const v = S.imp && S.imp.validation;
+  const tag = $('vr-tag'), list = $('vr-list'), btn = $('commit-btn');
+  if (!v) {
+    tag.className = 'tag neutral'; tag.textContent = 'awaiting upload';
+    if (btn) btn.disabled = true;
+    return;
+  }
+  const errs = v.errors || [], warns = v.warnings || [];
+  tag.className = 'tag ' + (errs.length ? 'failed' : warns.length ? 'suggested' : 'verified');
+  tag.textContent = errs.length ? `${errs.length} error${errs.length > 1 ? 's' : ''}` : warns.length ? `${warns.length} warning${warns.length > 1 ? 's' : ''}` : 'clean';
+  let html = '';
+  if (errs.length) {
+    html += `<div class="vr-item err"><span class="ico">⛔</span><div><b>${errs.length} error${errs.length > 1 ? 's' : ''}</b> — commit blocked until resolved.</div></div>`;
+    html += errs.slice(0, 6).map(x => `<div class="vr-item err"><span class="ico">⛔</span><div>${esc(x.message)} <span class="pt-name">${esc(x.rule)}</span></div></div>`).join('');
+    if (errs.length > 6) html += `<div class="vr-item err"><span class="ico">⛔</span><div>…and ${errs.length - 6} more</div></div>`;
+  }
+  html += warns.slice(0, 8).map(w => `<div class="vr-item warn"><span class="ico">⚠️</span><div>${esc(w.message)}</div></div>`).join('');
+  if (warns.length > 8) html += `<div class="vr-item warn"><span class="ico">⚠️</span><div>…and ${warns.length - 8} more warnings</div></div>`;
+  if (!errs.length && !warns.length) html = '<div class="vr-item" style="background:var(--success-muted)"><span class="ico">✅</span><div>Validation clean — ready to commit.</div></div>';
+  list.innerHTML = html;
+  if (btn) btn.disabled = !!errs.length;
+  setStep(errs.length ? 2 : 3);
+}
+function saveProfile() {
+  if (!S.imp) return showToast('Nothing to save', 'upload a schedule first', true);
+  const name = prompt('Save column mapping as an org profile:', S.imp.saveProfile || S.imp.appliedProfile || 'Meridian-MEP v2');
+  if (!name || !name.trim()) return;
+  S.imp.saveProfile = name.trim();
+  pushMapping();
+}
+/* Commit → real revision diff; 409 needs_dispositions → disposition UI. */
+async function commitImport() {
+  const imp = S.imp; if (!imp) return;
+  const btn = $('commit-btn');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await api('/imports/' + imp.import_id + '/commit', {
+      method: 'POST', body: JSON.stringify({ dispositions: imp.dispositions }),
+    });
+    imp.diff = res.diff; imp.label = res.label;
+    renderDiff(res);
+    showToast(`${res.label} committed`, `+${res.diff.added.length} added · ~${res.diff.changed.length} changed · −${res.diff.removed.length} removed · engine suggested ${res.engine.suggested}`);
+    loadDashboard(); loadFeed();
+    S.equip = []; if (S.committedOpen) loadDesign();
+  } catch (e) {
+    if (e.status === 409 && e.body) {
+      if (Array.isArray(e.body.needs_dispositions)) { renderDispositions(e.body.needs_dispositions); return; }
+      if (e.body.validation) {
+        imp.validation = e.body.validation;
+        renderValidation();
+        showToast('Commit blocked', e.body.detail || 'validation errors outstanding', true);
+        return;
+      }
+    }
+    apiErr('commit')(e);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+function renderDiff(res) {
+  const d = res.diff || { added: [], changed: [], removed: [] };
+  $('diff-title').textContent = `${res.label} committed — diff vs previous revision`;
+  $('diff-tags').innerHTML = `<span class="tag verified">+${fmt(d.added.length)} added</span><span class="tag suggested">${fmt(d.changed.length)} changed</span><span class="tag failed">${fmt(d.removed.length)} removed</span>`;
+  const rows = [];
+  d.added.slice(0, 8).forEach(a => rows.push(`<div><span class="tag verified">added</span> <span class="pt-name">${esc(a.equipment_tag)} · ${esc(a.name)}</span></div>`));
+  d.changed.slice(0, 8).forEach(c => {
+    const ch = Object.entries(c.changes || {}).map(([k, v]) => `${k}: ${v.from || '—'} → ${v.to || '—'}`).join('; ');
+    rows.push(`<div><span class="tag suggested">changed</span> <span class="pt-name">${esc(c.equipment_tag)} · ${esc(c.name)}</span> <span style="color:var(--text-faint)">${esc(ch)}</span></div>`);
+  });
+  d.removed.slice(0, 8).forEach(r => rows.push(`<div><span class="tag failed">removed</span> <span class="pt-name">${esc(r.equipment_tag)} · ${esc(r.name)}</span></div>`));
+  $('diff-note').innerHTML = (rows.length
+    ? `<div style="display:flex;flex-direction:column;gap:5px;font-size:11px">${rows.join('')}</div>`
+    : 'No row-level changes vs the previous revision.')
+    + `<div style="margin-top:8px;font-size:10.5px;color:var(--text-faint)">Engine: scored ${fmt(res.engine.scored)} · suggested ${fmt(res.engine.suggested)} · every change ledger-logged.</div>`;
+  $('dispo-box').innerHTML = '';
+  $('committed-title').textContent = `Committed schedule — ${res.label}`;
+  const btn = $('commit-btn'); if (btn) btn.disabled = true;
+  setStep(3);
+}
+async function renderDispositions(ids) {
+  const imp = S.imp;
+  imp.dispositions = {};
+  let byId = {};
+  try { (await api('/design-points')).forEach(p => { byId[p.design_point_id] = p; }); } catch { /* names optional */ }
+  $('dispo-box').innerHTML = `<div style="margin-top:10px;padding:10px 12px;border:1px solid rgba(232,162,27,.3);border-radius:var(--radius-md);background:var(--warning-muted)">
+    <div style="font-size:11.5px;font-weight:600;color:var(--warning-text);margin-bottom:6px">${ids.length} changed point${ids.length > 1 ? 's' : ''} with verified mappings need a disposition</div>
+    ${ids.map(id => {
+      const p = byId[id] || {};
+      return `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:11.5px">
+        <span class="pt-name" style="flex:1">${esc([p.equipment_tag, p.name].filter(Boolean).join(' · ') || 'point #' + id)}</span>
+        <button class="btn ghost sm dispo" data-dp="${id}" data-d="keep_verification">Keep verification</button>
+        <button class="btn ghost sm dispo" data-dp="${id}" data-d="reset_unmapped">Reset to unmapped</button></div>`;
+    }).join('')}
+    <div style="margin-top:8px;font-size:10.5px;color:var(--text-muted)">Every disposition is written to the ledger. <button class="btn sm" id="dispo-submit" disabled onclick="commitImport()" style="margin-left:6px">Resubmit commit</button></div></div>`;
+  showToast('Dispositions required', 'choose keep / reset for each changed verified point', true);
+}
+/* Delegated clicks: sheet picker + disposition choices. */
+document.addEventListener('click', e => {
+  const sh = e.target.closest('[data-sheet]');
+  if (sh) { chooseSheet(sh.dataset.sheet); return; }
+  const b = e.target.closest('button.dispo');
+  if (!b || !S.imp) return;
+  S.imp.dispositions[b.dataset.dp] = b.dataset.d;
+  b.parentElement.querySelectorAll('button.dispo').forEach(x => { x.classList.remove('success'); });
+  b.classList.add('success');
+  const needed = document.querySelectorAll('#dispo-box button.dispo').length / 2;
+  const sub = $('dispo-submit');
+  if (sub) sub.disabled = Object.keys(S.imp.dispositions).length < needed;
 });
 
 async function loadDesign() {
   try {
-    const eq = await api('/api/equipment');
+    const eq = await api('/equipment');
     S.equip = eq;
     $('equip-count').textContent = fmt(eq.length) + ' equip';
-    if (S.dash) $('committed-title').textContent = `Committed schedule — Rev C · ${fmt(S.dash.counts.design_points)} points · ${fmt(eq.length)} equipment`;
+    if (S.dash && !(S.imp && S.imp.label)) $('committed-title').textContent = `Committed schedule · ${fmt(S.dash.counts.design_points)} points · ${fmt(eq.length)} equipment`;
     $('equip-list').innerHTML = eq.map(e => {
       const c = e.counts || {};
       return `<div class="wb-item${S.equipSel === e.equipment_id ? ' sel' : ''}" onclick="selectEquip(${e.equipment_id})">
@@ -325,7 +615,7 @@ const STATE_TAG = s => ['verified', 'suggested', 'proposed', 'failed', 'unmapped
 async function loadDesignPoints(equipId) {
   try {
     const eq = S.equip.find(e => e.equipment_id === equipId);
-    const pts = await api('/api/design-points?equipment_id=' + equipId);
+    const pts = await api('/design-points?equipment_id=' + equipId);
     pts.forEach(p => { S.dpDesc[p.name] = p.description; });
     $('dp-head').textContent = (eq ? eq.tag : '') + ' · design points';
     $('dp-count').textContent = fmt(pts.length) + ' points';
@@ -342,7 +632,7 @@ async function loadDesignPoints(equipId) {
 /* ---------- live / gateway screen ---------- */
 async function loadLive() {
   try {
-    const [gw, pts] = await Promise.all([api('/api/gateways'), api('/api/live-points')]);
+    const [gw, pts] = await Promise.all([api('/gateways'), api('/live-points')]);
     S.gateways = gw;
     renderGateways(gw);
     renderLiveRows(pts);
@@ -413,7 +703,7 @@ document.addEventListener('input', e => {
   if (e.target.id !== 'live-search') return;
   clearTimeout(liveSearchT);
   liveSearchT = setTimeout(async () => {
-    try { renderLiveRows(await api('/api/live-points?query=' + encodeURIComponent(e.target.value.trim()))); }
+    try { renderLiveRows(await api('/live-points?query=' + encodeURIComponent(e.target.value.trim()))); }
     catch (err) { apiErr('live-search')(err); }
   }, 250);
 });
@@ -433,7 +723,7 @@ const objTypeOf = ref => OBJ_TYPE[String(ref || '').split('-')[0].toUpperCase()]
 
 async function loadMapping() {
   try {
-    const [m, pts] = await Promise.all([api('/api/mappings?state=suggested'), api('/api/live-points')]);
+    const [m, pts] = await Promise.all([api('/mappings?state=suggested'), api('/live-points')]);
     S.mappings = m;
     S.lpMap = {};
     pts.forEach(p => S.lpMap[p.live_point_id] = p);
@@ -504,10 +794,12 @@ function renderWbDetail(m, idx) {
       ${factorRow('Device locality', sb.device_locality)}
     </div>
     <div class="wb-actions">
+      ${isCxM() ? `
       <button class="btn success" onclick="approveMapping()">✓ Approve <span class="kbd" style="background:rgba(0,0,0,.25);border-color:rgba(0,0,0,.3);color:#dcfce7">A</span></button>
-      <button class="btn ghost" onclick="rejectMapping()">Reject <span class="kbd">R</span></button>
+      <button class="btn ghost" onclick="rejectMapping()">Reject <span class="kbd">R</span></button>` : `
+      <span class="tag neutral">match review is Cx Manager only</span>`}
       <span class="device-spacer"></span>
-      <span style="font-size:10.5px;color:var(--text-faint)">approving as <b style="color:var(--text-secondary)">${esc(prettyName(S.mgr))}</b> · recorded to ledger</span>
+      <span style="font-size:10.5px;color:var(--text-faint)">signed in as <b style="color:var(--text-secondary)">${esc(prettyName(S.user && S.user.full_name))}</b> · actions recorded to ledger</span>
     </div>`;
   const cands = (m.candidates || []).slice(0, 3);
   $('cand-count').textContent = 'top ' + cands.length;
@@ -524,7 +816,7 @@ async function wbPost(path, body, okTitle, okSub, danger) {
   const m = S.mappings[S.wbIdx];
   if (!m) return;
   try {
-    await api('/api/mappings/' + m.mapping_id + path, { method: 'POST', body: JSON.stringify(body || {}) });
+    await api('/mappings/' + m.mapping_id + path, { method: 'POST', body: JSON.stringify(body || {}) });
     showToast(okTitle, okSub, danger);
     S.mappings.splice(S.wbIdx, 1);
     $('wb-open-count').textContent = fmt(S.mappings.length) + ' open';
@@ -534,24 +826,36 @@ async function wbPost(path, body, okTitle, okSub, danger) {
   } catch (e) { apiErr('mapping action')(e); }
 }
 function approveMapping() {
+  if (!isCxM()) return showToast('Cx Manager only', 'approving mappings needs the mappings.review permission', true);
   const m = S.mappings[S.wbIdx]; if (!m) return;
   wbPost('/approve', {}, 'Mapping approved → proposed', `${(m.design_point || {}).name} ↔ ${(m.live_point || {}).raw_name}`);
 }
 function rejectMapping() {
+  if (!isCxM()) return showToast('Cx Manager only', 'rejecting mappings needs the mappings.review permission', true);
   const m = S.mappings[S.wbIdx]; if (!m) return;
   wbPost('/reject', { reason: 'rejected by Cx manager' }, 'Suggestion rejected', 'captured as training label · next candidate shown', true);
 }
 function assignCandidate(livePointId) {
+  if (!isCxM()) return showToast('Cx Manager only', 'manual overrides need the mappings.review permission', true);
   const m = S.mappings[S.wbIdx]; if (!m) return;
   wbPost('/assign', { live_point_id: livePointId }, 'Manual override mapped → proposed', `${(m.design_point || {}).name} · ledger-logged override`);
 }
-async function bulkApprove() {
+async function rerunEngine() {
+  if (!isCxM()) return showToast('Cx Manager only', 'engine re-runs need the mappings.review permission', true);
   try {
-    const hi = await api('/api/mappings?state=suggested&tier=high');
+    const r = await api('/mappings/suggest', { method: 'POST', body: '{}' });
+    showToast('Engine re-run complete', `scored ${fmt(r.scored)} · suggested ${fmt(r.suggested)}`);
+    loadMapping(); loadDashboard(); loadFeed();
+  } catch (e) { apiErr('engine suggest')(e); }
+}
+async function bulkApprove() {
+  if (!isCxM()) return showToast('Cx Manager only', 'bulk approve needs the mappings.review permission', true);
+  try {
+    const hi = await api('/mappings?state=suggested&tier=high');
     if (!hi.length) return showToast('Nothing to bulk-approve', 'no high-confidence (≥.85) suggestions');
     let ok = 0;
     for (const m of hi) {
-      try { await api('/api/mappings/' + m.mapping_id + '/approve', { method: 'POST', body: '{}' }); ok++; }
+      try { await api('/mappings/' + m.mapping_id + '/approve', { method: 'POST', body: '{}' }); ok++; }
       catch (e) { console.error('bulk approve', e); }
     }
     showToast(`${ok} high-confidence matches approved`, 'logged to ledger');
@@ -567,7 +871,7 @@ document.addEventListener('input', e => {
     const q = e.target.value.trim(), box = $('cand-search-results');
     if (!q) { box.innerHTML = ''; return; }
     try {
-      const pts = await api('/api/live-points?query=' + encodeURIComponent(q));
+      const pts = await api('/live-points?query=' + encodeURIComponent(q));
       box.innerHTML = pts.slice(0, 5).map(p =>
         `<div class="cand" onclick="assignCandidate(${p.live_point_id})" style="margin-top:5px">
           <div class="l1"><span class="nm pt-name">${esc(p.raw_name)}</span></div>
@@ -582,6 +886,7 @@ document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
   if (e.key === 'j' || e.key === 'J') selectWb(S.wbIdx + 1);
   if (e.key === 'k' || e.key === 'K') selectWb(S.wbIdx - 1);
+  if (!isCxM()) return;
   if (e.key === 'a' || e.key === 'A') approveMapping();
   if (e.key === 'r' || e.key === 'R') rejectMapping();
 });
@@ -590,7 +895,7 @@ document.addEventListener('keydown', e => {
 const PKG_TAG = s => ({ in_progress: ['intest', 'in progress'], queued: ['neutral', 'queued'], complete: ['verified', 'complete'], signed: ['verified', '✓ signed'] }[s] || ['neutral', s || '—']);
 async function loadField() {
   try {
-    const pkgs = await api('/api/work-packages');
+    const pkgs = await api('/work-packages');
     S.packages = pkgs;
     $('pkg-tbody').innerHTML = pkgs.map(p => {
       const [cls, lbl] = PKG_TAG(p.status);
@@ -614,19 +919,19 @@ const ISS_TAG = s => ({ open: 'failed', acknowledged: 'suggested', ready_for_ret
 const issueNum = i => typeof i.issue_number === 'number' ? i.issue_number : (parseInt(String(i.issue_number).replace(/\D/g, ''), 10) || i.issue_number);
 async function loadIssues() {
   try {
-    const [iss, eq] = await Promise.all([api('/api/issues'), S.equip.length ? Promise.resolve(S.equip) : api('/api/equipment')]);
+    const [iss, eq] = await Promise.all([api('/issues'), S.equip.length ? Promise.resolve(S.equip) : api('/equipment')]);
     S.equip = eq;
     const locByTag = {};
     eq.forEach(e => locByTag[e.tag] = e.location_path);
     if (!Object.keys(S.dpDesc).length) {
-      try { (await api('/api/design-points')).forEach(p => { S.dpDesc[p.name] = p.description; }); } catch { /* optional */ }
+      try { (await api('/design-points')).forEach(p => { S.dpDesc[p.name] = p.description; }); } catch { /* optional */ }
     }
     S.issues = iss;
     $('issues-head').textContent = 'Open issues — ' + fmt(iss.length);
     const by = {};
     iss.forEach(i => by[i.state] = (by[i.state] || 0) + 1);
     $('issues-state-tags').innerHTML = Object.entries(by).map(([k, v]) => `<span class="tag ${ISS_TAG(k)}">${v} ${esc(k.replace(/_/g, ' '))}</span>`).join('');
-    const csvMeta = $('issues-csv-meta'); if (csvMeta) csvMeta.textContent = fmt(iss.length) + ' rows · live from /api/issues';
+    const csvMeta = $('issues-csv-meta'); if (csvMeta) csvMeta.textContent = fmt(iss.length) + ' rows · live from the issues API';
     $('issues-tbody').innerHTML = iss.map(i => {
       const desc = S.dpDesc[i.point_name] || i.point_name;
       return `<tr onclick="selectIssue(${i.issue_id})"${S.issueSel === i.issue_id ? ' style="background:var(--accent-subtle)"' : ''}>
@@ -660,6 +965,9 @@ function renderIssueDetail(i) {
     else if (ratio >= 800 && ratio <= 1200) hint = '×1000 scale factor';
   }
   const next = { open: ['acknowledged', 'Acknowledge'], acknowledged: ['ready_for_retest', 'Ready for retest'], ready_for_retest: ['closed', 'Close'] }[i.state];
+  const action = !next ? '<span class="tag verified">closed</span>'
+    : canTransitionIssue(next[0]) ? `<button class="btn sm" onclick="transitionIssue(${i.issue_id},'${next[0]}')">${next[1]}</button>`
+    : `<span class="tag neutral">${next[1]} — ${next[0] === 'closed' ? 'Cx Manager' : 'integrator / Cx Manager'} only</span>`;
   $('issue-detail').innerHTML = `
     <div class="section-h"><h2>Issue #${esc(issueNum(i))}</h2><span class="tag ${ISS_TAG(i.state)}">${esc(i.state.replace(/_/g, ' '))}</span></div>
     <div style="font-size:12px;font-weight:600;margin-bottom:2px"><span class="pt-name" style="font-size:12px">${esc(i.equipment_tag)} · ${esc(desc)}</span></div>
@@ -671,12 +979,13 @@ function renderIssueDetail(i) {
     </div>
     ${i.note ? `<div class="ev-card"><div class="ev-cap">Technician note</div><div style="font-size:11.5px;color:var(--text-secondary);line-height:1.45">${esc(i.note)}</div></div>` : ''}
     <div style="display:flex;gap:8px;margin-top:12px">
-      ${next ? `<button class="btn sm" onclick="transitionIssue(${i.issue_id},'${next[0]}')">${next[1]}</button>` : '<span class="tag verified">closed</span>'}
+      ${action}
     </div>`;
 }
 async function transitionIssue(id, to) {
+  if (!canTransitionIssue(to)) return showToast('Not permitted', `transitioning to '${to.replace(/_/g, ' ')}' needs a different role`, true);
   try {
-    await api('/api/issues/' + id + '/transition', { method: 'POST', body: JSON.stringify({ to, actor_name: S.mgr }) });
+    await api('/issues/' + id + '/transition', { method: 'POST', body: JSON.stringify({ to }) });
     showToast('Issue updated', `#${id} → ${to.replace(/_/g, ' ')} · ledger-logged`);
     loadIssues(); loadDashboard(); loadFeed();
   } catch (e) { apiErr('issue transition')(e); }
@@ -685,7 +994,7 @@ async function transitionIssue(id, to) {
 /* ---------- records ---------- */
 async function loadRecords() {
   try {
-    const [L, V] = await Promise.all([api('/api/ledger'), api('/api/ledger/verify')]);
+    const [L, V] = await Promise.all([api('/ledger'), api('/ledger/verify')]);
     S.ledger = L.slice().sort((a, b) => b.ledger_seq - a.ledger_seq);
     $('chain-banner').innerHTML = V.valid ? `
       <div class="chain-ok anim-in">
@@ -710,7 +1019,7 @@ async function loadRecords() {
 }
 async function reverify() {
   try {
-    const V = await api('/api/ledger/verify');
+    const V = await api('/ledger/verify');
     showToast('Chain re-verification complete', `${fmt(V.entries)} events · ${V.valid ? '0 breaks' : 'BREAK DETECTED'}`, !V.valid);
     loadRecords();
   } catch (e) { apiErr('verify')(e); }
@@ -723,14 +1032,14 @@ function blobDownload(name, text, type) {
 }
 async function downloadJSON() {
   try {
-    const [L, V] = await Promise.all([api('/api/ledger'), api('/api/ledger/verify')]);
+    const [L, V] = await Promise.all([api('/ledger'), api('/ledger/verify')]);
     blobDownload('commissionos-ledger.json', JSON.stringify({ verify: V, ledger: L }, null, 2), 'application/json');
     showToast('Export downloaded', 'commissionos-ledger.json · independently verifiable');
   } catch (e) { apiErr('export')(e); }
 }
 async function downloadIssuesCSV() {
   try {
-    const iss = await api('/api/issues');
+    const iss = await api('/issues');
     const rows = [['issue_number', 'state', 'equipment_tag', 'point_name', 'failure_reason', 'assignee', 'opened_at', 'age_hours']];
     iss.forEach(i => rows.push([issueNum(i), i.state, i.equipment_tag, i.point_name, i.failure_reason || '', i.assignee || '', i.opened_at, i.age_hours]));
     const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
@@ -740,22 +1049,21 @@ async function downloadIssuesCSV() {
 }
 
 /* ---------- settings / roles ---------- */
+/* The v1 API exposes no member directory yet — show the session identity. */
 async function loadSettings() {
-  try {
-    const p = S.project || await api('/api/project');
-    const users = p.users || [];
-    $('members-head').textContent = 'Project members — ' + fmt(users.length);
-    $('members-tbody').innerHTML = users.map(u => {
-      const [cls, lbl] = ROLE_CHIP[u.role] || ['neutral', prettyRole(u.role)];
-      return `<tr><td><b>${esc(u.full_name)}</b></td><td style="color:var(--text-secondary)">${esc(u.org || p.org_name || '')}</td><td><span class="tag ${cls}">${esc(lbl)}</span></td><td><span class="tag verified">on</span></td><td>—</td></tr>`;
-    }).join('') || '<tr><td colspan="5" style="color:var(--text-faint)">no members</td></tr>';
-  } catch (e) { apiErr('settings')(e); }
+  const u = S.user, org = S.org || {};
+  $('members-head').textContent = 'Project members';
+  const [cls, lbl] = ROLE_CHIP[myRole()] || ['neutral', prettyRole(myRole())];
+  $('members-tbody').innerHTML = u
+    ? `<tr><td><b>${esc(u.full_name)}</b> <span class="tag neutral" style="margin-left:6px">you</span></td><td style="color:var(--text-secondary)">${esc(org.name || '')}</td><td><span class="tag ${cls}">${esc(lbl)}</span></td><td><span class="tag verified">on</span></td><td>now</td></tr>
+       <tr><td colspan="5" style="color:var(--text-faint);font-size:11px">The member directory is managed in the full product — the demo API exposes only the signed-in identity.</td></tr>`
+    : '<tr><td colspan="5" style="color:var(--text-faint)">not signed in</td></tr>';
 }
 
 /* ---------- tablet: my work ---------- */
 async function tLoadMyWork() {
   try {
-    const pkgs = await api('/api/work-packages');
+    const pkgs = await api('/work-packages');
     S.packages = pkgs;
     const C = 2 * Math.PI * 16; // 100.53
     $('t-pkg-list').innerHTML = pkgs.map(p => {
@@ -778,7 +1086,7 @@ function refreshBundle() { tLoadMyWork().then(() => showToast('Bundle refreshed'
 /* ---------- tablet: equipment ---------- */
 async function openPackage(pkgId) {
   try {
-    const items = await api('/api/work-packages/' + pkgId + '/items');
+    const items = await api('/work-packages/' + pkgId + '/items');
     S.curPkg = S.packages.find(p => p.package_id === pkgId) || { package_id: pkgId, name: 'WP-' + pkgId };
     S.pkgItems = items;
     renderEquipList();
@@ -831,7 +1139,7 @@ async function openVerify(mappingId) {
   /* seed the current reading so the card never opens blank */
   if (item.live_point_id != null && !S.liveById[item.live_point_id]) {
     try {
-      const pts = await api('/api/live-points');
+      const pts = await api('/live-points');
       pts.forEach(p => { const lv = p.last_value || {}; S.liveById[p.live_point_id] = { value: lv.value, quality: lv.quality, atMs: lv.at ? new Date(lv.at).getTime() : Date.now() }; });
     } catch { /* WS will fill in */ }
   }
@@ -840,7 +1148,7 @@ async function openVerify(mappingId) {
   $('t-v-title').textContent = `${item.equipment_tag} · ${item.description || item.point_name}`;
   $('t-v-sub').textContent = `Point ${item.sequence} of ${S.pkgItems.length} · ${(S.curPkg || {}).name || ''}`;
   $('v-design').innerHTML = `
-    <div class="row"><span class="k">Design intent · Rev C</span><span class="v">${esc(item.point_name)}</span></div>
+    <div class="row"><span class="k">Design intent</span><span class="v">${esc(item.point_name)}</span></div>
     <div class="row"><span class="k">Expected</span><span class="v">${esc(item.expected_type || '—')} · ${esc(item.expected_units || '—')} · ${esc(item.description || '')}</span></div>
     <div class="row"><span class="k">Mapped live point</span><span class="v">Dev ${esc(item.device_instance ?? '—')} · ${esc(item.object_ref || '—')} · ${esc(item.live_raw_name || '—')}</span></div>
     <div class="row"><span class="k">Mapping</span><span class="v">#${esc(item.mapping_id)} · ${esc(item.state)}</span></div>`;
@@ -849,6 +1157,10 @@ async function openVerify(mappingId) {
   $('live-value').innerHTML = seed.value != null ? fmtVal(seed.value) + `<small> ${esc(item.expected_units || '')}</small>` : '—<small></small>';
   $('live-meta').textContent = seed.value != null ? `updated 0s ago · quality ${seed.quality || '—'}` : 'waiting for live feed…';
   $('sparkline').setAttribute('points', '');
+  /* verify/fail is a technician + Cx Manager capability — hide for other roles */
+  const va = document.querySelector('.v-actions');
+  if (va) va.style.display = canVerify() ? '' : 'none';
+  if (!canVerify()) showToast('View only', `your role (${prettyRole(myRole())}) cannot verify or fail points`);
   applyOfflineUI();
   tScreen('verify');
 }
@@ -857,7 +1169,7 @@ async function openItem(mappingId) {
   if (!S.packages.length) await tLoadMyWork();
   for (const p of S.packages) {
     try {
-      const items = await api('/api/work-packages/' + p.package_id + '/items');
+      const items = await api('/work-packages/' + p.package_id + '/items');
       if (items.some(i => i.mapping_id === mappingId)) {
         S.curPkg = p; S.pkgItems = items;
         renderEquipList();
@@ -885,16 +1197,19 @@ async function postEvent(ev) {
     updateSyncUI();
     return { queued: true };
   }
-  return api('/api/events', { method: 'POST', body: JSON.stringify(ev) });
+  const { package_id: pkg, ...body } = ev;
+  return api('/work-packages/' + pkg + '/events', { method: 'POST', body: JSON.stringify(body) });
 }
 async function doVerify() {
+  if (!canVerify()) return showToast('Not permitted', 'verification requires a technician or Cx Manager role', true);
   const item = S.curItem; if (!item) return;
   const card = $('live-card');
   card.style.animation = 'verifyPop .45s var(--ease-bounce)';
   setTimeout(() => card.style.animation = '', 500);
   const refRaw = $('ref-input').value.trim();
   const ev = {
-    mapping_id: item.mapping_id, event_type: 'verify_pass', actor_name: S.actor,
+    mapping_id: item.mapping_id, event_type: 'verify_pass',
+    package_id: (S.curPkg || {}).package_id,
     recorded_value: currentReading(item),
     reference_value: refRaw ? { value: Number(refRaw), units: item.expected_units || null } : undefined,
     client_event_uuid: crypto.randomUUID(),
@@ -911,11 +1226,13 @@ function openSheet() { $('fail-sheet').classList.add('open'); }
 function closeSheet() { $('fail-sheet').classList.remove('open'); }
 function selReason(el) { document.querySelectorAll('.reason').forEach(r => r.classList.remove('sel')); el.classList.add('sel'); }
 async function doFail() {
+  if (!canVerify()) return showToast('Not permitted', 'failing a point requires a technician or Cx Manager role', true);
   const item = S.curItem; if (!item) return;
   closeSheet();
   const reason = (document.querySelector('.reason.sel') || {}).textContent || 'Wiring / other';
   const ev = {
-    mapping_id: item.mapping_id, event_type: 'verify_fail', actor_name: S.actor,
+    mapping_id: item.mapping_id, event_type: 'verify_fail',
+    package_id: (S.curPkg || {}).package_id,
     recorded_value: currentReading(item), failure_reason: reason,
     client_event_uuid: crypto.randomUUID(),
   };
@@ -968,16 +1285,41 @@ function toggleOffline() {
     flushQueue();
   }
 }
+/* Sync flush: group queued events by package — >1 queued event goes via
+   events:batch, a single event via the plain endpoint. client_event_uuid
+   idempotency is unchanged (server dedupes per event, batch included). */
 async function flushQueue() {
   const q = getQueue();
   if (!q.length) { updateSyncUI(); return; }
   let ok = 0, dup = 0, failed = 0;
   const remaining = [];
+  const fallbackPkg = (S.curPkg || {}).package_id;
+  const byPkg = new Map();
   for (const ev of q) {
+    const pkg = ev.package_id || fallbackPkg;
+    if (!pkg) { failed++; remaining.push(ev); continue; }
+    if (!byPkg.has(pkg)) byPkg.set(pkg, []);
+    byPkg.get(pkg).push(ev);
+  }
+  for (const [pkg, evs] of byPkg) {
+    const bodies = evs.map(({ package_id, ...body }) => body);
     try {
-      const res = await api('/api/events', { method: 'POST', body: JSON.stringify(ev) });
-      if (res.duplicate) dup++; else ok++;
-    } catch (e) { console.error('sync', e); failed++; remaining.push(ev); }
+      if (bodies.length === 1) {
+        const res = await api('/work-packages/' + pkg + '/events', { method: 'POST', body: JSON.stringify(bodies[0]) });
+        if (res.duplicate) dup++; else ok++;
+      } else {
+        const res = await api('/work-packages/' + pkg + '/events:batch', { method: 'POST', body: JSON.stringify({ events: bodies }) });
+        (res.results || []).forEach((r, i) => {
+          if (r.ok && r.duplicate) dup++;
+          else if (r.ok) ok++;
+          else { failed++; remaining.push(evs[i]); }
+        });
+      }
+    } catch (e) {
+      console.error('sync', e);
+      failed += evs.length;
+      remaining.push(...evs);
+    }
   }
   setQueue(remaining);
   updateSyncUI();
@@ -985,12 +1327,15 @@ async function flushQueue() {
   if (!failed) { tLoadMyWork(); if (S.curPkg) openPackageRefresh(); loadDashboard(); loadFeed(); }
 }
 async function openPackageRefresh() {
-  try { S.pkgItems = await api('/api/work-packages/' + S.curPkg.package_id + '/items'); renderEquipList(); }
+  try { S.pkgItems = await api('/work-packages/' + S.curPkg.package_id + '/items'); renderEquipList(); }
   catch (e) { apiErr('package refresh')(e); }
 }
 
-/* ---------- websocket live feed ---------- */
+/* ---------- websocket live feed (session cookie sent on same-origin upgrade) ---------- */
+let wsStarted = false;
 function connectWS() {
+  if (wsStarted) return; // reconnect loop handles itself; don't double-connect on re-login
+  wsStarted = true;
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   let ws;
   try { ws = new WebSocket(`${proto}://${location.host}/ws/live`); } catch { setTimeout(connectWS, 3000); return; }
@@ -1039,6 +1384,7 @@ setInterval(() => {
 
 /* ---------- dashboard polling (reflect tablet actions on desktop) ---------- */
 setInterval(() => {
+  if (!S.user) return; // not signed in — don't poll (401s bounce to login)
   if ($('app-desktop').classList.contains('visible') && $('screen-overview').classList.contains('active')) loadOverview();
 }, 5000);
 
@@ -1053,13 +1399,8 @@ window.addEventListener('hashchange', applyHash);
 window.openPackage = openPackage;
 window.openItem = openItem;
 
-/* ---------- init ---------- */
+/* ---------- init: /me decides login screen vs app ---------- */
 (async function init() {
   updateSyncUI();
-  connectWS();
-  try { await loadProject(); } catch (e) { apiErr('project')(e); }
-  await loadOverview();
-  loadLive().catch(() => { });   // fills sidebar gateway pill + live count
-  await tLoadMyWork();
-  applyHash();
+  try { await boot(); } catch (e) { showLogin(); }
 })();

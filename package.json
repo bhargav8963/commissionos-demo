@@ -1,19 +1,33 @@
 {
   "name": "commissionos-backend",
   "version": "1.0.0",
-  "description": "CommissionOS demo backend (Express + ws + better-sqlite3)",
+  "description": "CommissionOS demo backend (Express + ws + Postgres)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "seed": "node seed.js --force"
+    "migrate": "DATABASE_URL=${DATABASE_URL:-postgres://commissionos:commissionos@localhost:5433/commissionos} node-pg-migrate up",
+    "migrate:test": "DATABASE_URL=${TEST_DATABASE_URL:-postgres://commissionos:commissionos@localhost:5433/commissionos_test} node-pg-migrate up",
+    "seed": "node seed.js --force",
+    "bench": "node engine/bench/run.js",
+    "bench:extract": "node engine/bench/extract-seed.js",
+    "test": "npm run migrate:test && node --test --test-concurrency=1 test/*.test.js",
+    "lint": "node scripts/lint.js",
+    "audit": "npm audit --omit=dev --audit-level=critical"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "better-sqlite3": "^13.0.1",
+    "exceljs": "^4.4.0",
     "express": "^5.2.1",
+    "multer": "^2.2.0",
+    "node-pg-migrate": "^9.0.0",
+    "papaparse": "^5.5.4",
+    "pg": "^8.22.0",
     "ws": "^8.21.1"
+  },
+  "devDependencies": {
+    "supertest": "^7.2.2"
   }
 }

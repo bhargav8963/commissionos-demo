@@ -338,6 +338,18 @@ button{font-family:var(--font-sans)}
 .t-nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:none;background:none;color:var(--text-faint);font-size:9px;font-weight:600;cursor:pointer;padding:4px 0;transition:color .15s}
 .t-nav button.active{color:var(--accent-hover)}
 .t-nav button svg{width:18px;height:18px}
+/* ============ login ============ */
+.login-wrap{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:radial-gradient(at 30% 20%,rgba(31,182,206,.06) 0,transparent 50%),var(--bg-base)}
+.login-card{width:344px;background:var(--bg-elevated);border:1px solid var(--border-default);border-radius:var(--radius-2xl);padding:26px 26px 20px;box-shadow:var(--shadow-xl)}
+.login-card .mark{width:30px;height:30px;border-radius:8px;background:var(--accent-gradient);display:flex;align-items:center;justify-content:center;margin-bottom:12px}
+.login-card h1{font-family:var(--font-display);font-size:19px;font-weight:700;letter-spacing:.4px}
+.login-sub{font-size:11.5px;color:var(--text-muted);margin:3px 0 16px}
+.login-card label{display:block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--text-muted);margin-bottom:5px}
+.login-input{width:100%;background:var(--bg-input);border:1px solid var(--border-default);border-radius:var(--radius-md);padding:9px 11px;color:var(--text-primary);font-size:12.5px;font-family:var(--font-sans);margin-bottom:12px}
+.login-input:focus{outline:none;border-color:var(--accent)}
+.login-err{font-size:11px;color:var(--danger-text);min-height:15px;margin-bottom:8px}
+.login-hint{font-size:10px;color:var(--text-faint);line-height:1.6;margin-top:14px;padding-top:12px;border-top:1px solid var(--border-subtle)}
+.login-hint b{color:var(--text-muted);font-weight:600}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}}
 </style>
 </head>
@@ -354,6 +366,27 @@ button{font-family:var(--font-sans)}
   <span class="device-spacer"></span>
   <span class="device-info" id="device-info">CommissionOS · live demo</span>
   <div class="role-chip" id="role-chip"><div class="avatar" id="role-avatar">·</div><span id="role-label">connecting…</span></div>
+  <button class="device-btn" id="btn-logout" onclick="doLogout()">Sign out</button>
+</div>
+
+<!-- ═══════════ LOGIN ═══════════ -->
+<div class="login-wrap" id="login-screen" style="display:none">
+  <form class="login-card anim-in" id="login-form" autocomplete="off">
+    <div class="mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg></div>
+    <h1>CommissionOS</h1>
+    <div class="login-sub">Sign in to your commissioning workspace</div>
+    <label for="login-email">Email</label>
+    <input class="login-input" id="login-email" type="email" required>
+    <label for="login-password">Password</label>
+    <input class="login-input" id="login-password" type="password" required>
+    <div class="login-err" id="login-error"></div>
+    <button class="btn" id="login-btn" type="submit" style="width:100%;justify-content:center;padding:10px">Sign in</button>
+    <div class="login-hint"><b>Demo accounts</b> — password <span class="mono">demo1234</span><br>
+      priya@vectorcx.example · Cx Manager<br>
+      marcus@vectorcx.example · Technician<br>
+      dana@integritycontrols.example · Integrator<br>
+      sam@meridian.example · Owner · view only</div>
+  </form>
 </div>
 
 <!-- ═══════════ DESKTOP APP ═══════════ -->
@@ -427,48 +460,41 @@ button{font-family:var(--font-sans)}
       <!-- ═══ SCREEN: DESIGN ═══ -->
       <div class="screen" id="screen-design">
         <div class="steps">
-          <div class="step done" style="cursor:pointer" onclick="document.getElementById('sched-file').click()"><span class="n">✓</span>Upload file</div><div class="step-line"></div>
-          <div class="step current"><span class="n">2</span>Map columns</div><div class="step-line"></div>
-          <div class="step"><span class="n">3</span>Validate &amp; commit</div>
+          <div class="step current" id="step-1" style="cursor:pointer" onclick="document.getElementById('sched-file').click()"><span class="n">1</span>Upload file</div><div class="step-line"></div>
+          <div class="step" id="step-2"><span class="n">2</span>Map columns</div><div class="step-line"></div>
+          <div class="step" id="step-3"><span class="n">3</span>Validate &amp; commit</div>
         </div>
-        <div class="grid-main" style="grid-template-columns:1.4fr 1fr">
+        <div class="card card-pad" id="import-ro-note" style="display:none;font-size:12px;color:var(--text-secondary);margin-bottom:14px">Schedule import is a <b style="color:var(--text-primary)">Cx Manager</b> capability — your role has read-only access to the committed schedule below.</div>
+        <div class="grid-main" id="import-grid" style="grid-template-columns:1.4fr 1fr">
           <div class="card anim-in">
-            <div class="wb-head"><h3 id="sched-head" style="cursor:pointer" onclick="document.getElementById('sched-file').click()">points_schedule_revC.xlsx — sheet “Mech Points” · … rows</h3><span class="tag neutral">profile: Meridian-MEP v2</span></div>
+            <div class="wb-head"><h3 id="sched-head" style="cursor:pointer" onclick="document.getElementById('sched-file').click()">No schedule uploaded — click to choose a file</h3><div style="display:flex;gap:6px;align-items:center"><span class="tag neutral" id="profile-tag" style="display:none"></span><button class="btn ghost sm" onclick="saveProfile()">Save as profile</button></div></div>
+            <div id="sheet-picker" style="display:none;padding:10px 12px;border-bottom:1px solid var(--border-subtle)"></div>
             <div style="padding:4px 0">
               <div class="map-row" style="color:var(--text-faint);font-size:10px;text-transform:uppercase;letter-spacing:.6px;font-weight:600"><span>Source column</span><span></span><span>CommissionOS field</span><span style="text-align:right">Detection</span></div>
-              <div class="map-row"><span class="src-col">A · “Equip Tag”</span><span class="arrow-c">→</span><select class="sel"><option>Equipment ID (required)</option><option>Point name</option><option>Ignore</option></select><span class="conf-ok">auto · 99%</span></div>
-              <div class="map-row"><span class="src-col">B · “Point Description”</span><span class="arrow-c">→</span><select class="sel"><option>Point name / description (required)</option><option>Notes</option><option>Ignore</option></select><span class="conf-ok">auto · 97%</span></div>
-              <div class="map-row"><span class="src-col">C · “Obj Type”</span><span class="arrow-c">→</span><select class="sel"><option>Expected point type</option><option>Ignore</option></select><span class="conf-ok">auto · 94%</span></div>
-              <div class="map-row"><span class="src-col">D · “Eng Units”</span><span class="arrow-c">→</span><select class="sel"><option>Expected units</option><option>Ignore</option></select><span class="conf-ok">auto · 96%</span></div>
-              <div class="map-row"><span class="src-col">E · “System”</span><span class="arrow-c">→</span><select class="sel"><option>System</option><option>Space / location</option><option>Ignore</option></select><span class="conf-ok">auto · 91%</span></div>
-              <div class="map-row"><span class="src-col">F · “Room / Row”</span><span class="arrow-c">→</span><select class="sel"><option>Space / location</option><option>Ignore</option></select><span class="conf-ok">manual</span></div>
-              <div class="map-row" style="border-bottom:none"><span class="src-col">G · “Cx Notes (internal)”</span><span class="arrow-c">→</span><select class="sel"><option>Ignore</option><option>Notes</option></select><span class="conf-ok" style="color:var(--text-faint)">—</span></div>
+              <div id="map-rows"><div class="map-row"><span class="src-col" style="color:var(--text-faint)">upload a .csv / .xlsx schedule to auto-detect columns…</span><span></span><span></span><span></span></div></div>
             </div>
           </div>
           <div>
             <div class="card card-pad anim-in d1" style="margin-bottom:12px">
-              <div class="section-h"><h2>Validation report</h2><span class="tag suggested">6 warnings</span></div>
-              <div style="display:flex;flex-direction:column;gap:6px">
-                <div class="vr-item err"><span class="ico">⛔</span><div><b>2 errors</b> — rows 4,881 &amp; 4,882: duplicate point <span class="pt-name">CRAH-2-09 / SAT</span>. Commit blocked until resolved.</div></div>
-                <div class="vr-item warn"><span class="ico">⚠️</span><div>4 rows reference equipment not in the list: <span class="pt-name">CDU-07, CDU-08</span> — equipment will be auto-created.</div></div>
-                <div class="vr-item warn"><span class="ico">⚠️</span><div>2 unrecognized units (“DEGREES”) — will normalize to <span class="pt-name">degF</span>. Review mapping.</div></div>
+              <div class="section-h"><h2>Validation report</h2><span class="tag neutral" id="vr-tag">awaiting upload</span></div>
+              <div style="display:flex;flex-direction:column;gap:6px" id="vr-list">
+                <div class="vr-item"><span class="ico">⬆️</span><div>Upload a points schedule to run column detection &amp; validation server-side.</div></div>
               </div>
             </div>
             <div class="card card-pad anim-in d2">
-              <div class="section-h"><h2>Rev C vs Rev B — diff preview</h2></div>
-              <div style="display:flex;gap:8px;margin-bottom:10px">
-                <span class="tag verified">+38 added</span><span class="tag suggested">12 changed</span><span class="tag failed">3 removed</span>
-              </div>
-              <div style="font-size:11.5px;color:var(--text-secondary);line-height:1.55">2 changed points are already <b style="color:var(--success-text)">verified</b> — they’ll enter the <b>disposition queue</b>: keep verification (cosmetic change) or reset to unmapped (material change). Every disposition is written to the ledger.</div>
+              <div class="section-h"><h2 id="diff-title">Revision diff — commit preview</h2></div>
+              <div style="display:flex;gap:8px;margin-bottom:10px" id="diff-tags"></div>
+              <div style="font-size:11.5px;color:var(--text-secondary);line-height:1.55" id="diff-note">Map the columns, clear validation errors, then commit as the next revision. The added / changed / removed diff against the committed schedule appears here; changed points with verified mappings ask for a disposition first. Every commit is written to the ledger.</div>
+              <div id="dispo-box"></div>
               <div style="display:flex;gap:8px;margin-top:12px">
-                <button class="btn ghost sm">Back</button>
-                <button class="btn sm" onclick="revalidate()">Re-validate</button>
+                <button class="btn ghost sm" onclick="revalidate()">Re-validate</button>
+                <button class="btn sm" id="commit-btn" onclick="commitImport()" disabled>Commit revision</button>
               </div>
             </div>
           </div>
         </div>
       
-        <input type="file" id="sched-file" accept=".csv,.xlsx,.xls" style="display:none">
+        <input type="file" id="sched-file" accept=".csv,.xlsx" style="display:none">
         <div class="card anim-in d2" style="margin-top:14px">
           <div class="section-h card-pad" style="margin-bottom:0;cursor:pointer" onclick="toggleCommitted()">
             <h2 id="committed-title">Committed schedule — Rev C</h2>
@@ -511,6 +537,7 @@ button{font-family:var(--font-sans)}
           <span class="device-spacer"></span>
           <span style="font-size:10.5px;color:var(--text-faint)">Keys: <span class="kbd">A</span> approve · <span class="kbd">R</span> reject · <span class="kbd">J</span>/<span class="kbd">K</span> next/prev</span>
           <button class="btn sm" id="bulk-btn" onclick="bulkApprove()">Bulk-approve high (≥.85)</button>
+          <button class="btn ghost sm" id="rerun-btn" onclick="rerunEngine()">Re-run engine</button>
           <button class="btn ghost sm" onclick="showToast('Templates','Not available in this demo build')">Apply template…</button>
         </div>
         <div class="wb anim-in">
@@ -584,7 +611,7 @@ button{font-family:var(--font-sans)}
             <div class="wb-head"><h3>Exports</h3><button class="btn sm" onclick="showToast('Export','PDF rendering runs server-side in the full product')">+ New export</button></div>
             <div class="export-row"><div class="file-ico" style="background:var(--danger-muted);color:var(--danger-text)">PDF</div><div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:600">Commissioning Record — DH2 CRAH systems</div><div style="font-size:10px;color:var(--text-muted)" class="mono" id="pdf-cover-meta">… pts · sha256 … printed on cover</div></div><span class="tag verified">ready</span><button class="btn ghost sm" onclick="showToast('PDF export','Not available in this demo build — use the JSON dataset')">Download</button></div>
             <div class="export-row"><div class="file-ico" style="background:var(--success-muted);color:var(--success-text)">JSON</div><div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:600">Full verification dataset + chain segments</div><div style="font-size:10px;color:var(--text-muted)" class="mono">CMMS / digital-twin schema v1 · independently verifiable</div></div><span class="tag verified">ready</span><button class="btn ghost sm" onclick="downloadJSON()">Download</button></div>
-            <div class="export-row"><div class="file-ico" style="background:var(--info-muted);color:var(--info-text)">CSV</div><div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:600">Open issues — owner meeting</div><div style="font-size:10px;color:var(--text-muted)" class="mono" id="issues-csv-meta">live from /api/issues</div></div><span class="tag verified">ready</span><button class="btn ghost sm" onclick="downloadIssuesCSV()">Download</button></div>
+            <div class="export-row"><div class="file-ico" style="background:var(--info-muted);color:var(--info-text)">CSV</div><div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:600">Open issues — owner meeting</div><div style="font-size:10px;color:var(--text-muted)" class="mono" id="issues-csv-meta">live from the issues API</div></div><span class="tag verified">ready</span><button class="btn ghost sm" onclick="downloadIssuesCSV()">Download</button></div>
             <div class="export-row"><div class="file-ico" style="background:var(--danger-muted);color:var(--danger-text)">PDF</div><div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:600">Commissioning Record — full project</div><div style="font-size:10px;color:var(--text-muted)" id="pdf-gen-meta">generating · … points · est. 6 min</div></div><div style="width:80px"><div class="progress"><i style="width:42%;background:var(--accent)"></i></div></div></div>
           </div>
           <div class="card anim-in d2">

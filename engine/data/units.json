@@ -1,0 +1,23 @@
+{
+  "version": "1.1",
+  "groups": {
+    "temperature": ["°F", "F", "DEGF", "DEG F", "DEGREES F", "DEGREES", "°C", "C", "DEGC", "DEG C"],
+    "percent": ["%", "PCT", "PERCENT", "% OPEN", "% SPEED"],
+    "humidity": ["%RH", "RH", "PCTRH", "% RH", "RELATIVE HUMIDITY"],
+    "power": ["KW", "KILOWATT", "KILOWATTS"],
+    "energy": ["KWH", "KILOWATT HOURS", "MWH"],
+    "pressure": ["PSI", "PSIG", "IN WC", "INWC", "IN. W.C.", "PA", "KPA", "BAR"],
+    "voltage": ["V", "VOLT", "VOLTS", "VAC", "VDC", "KV"],
+    "current": ["A", "AMP", "AMPS", "AMPERE", "AMPERES", "MA"],
+    "flow": ["GPM", "CFM", "L/S", "LPS", "M3/H", "CMH"],
+    "frequency": ["HZ", "HERTZ"],
+    "speed": ["RPM", "FPM", "M/S"],
+    "concentration": ["PPM", "PPB"],
+    "heat": ["BTU", "BTUH", "MBH", "TON", "TONS"],
+    "time": ["S", "SEC", "SECONDS", "MIN", "MINUTES", "HR", "HOURS"],
+    "none": [""]
+  },
+  "compatible": [
+    ["percent", "humidity"]
+  ]
+}

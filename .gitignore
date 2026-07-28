@@ -1,4 +1,5 @@
 node_modules/
+uploads/
 commissionos.db
 commissionos.db-shm
 commissionos.db-wal
