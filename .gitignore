@@ -5,3 +5,7 @@ commissionos.db-shm
 commissionos.db-wal
 *.zip
 .DS_Store
+
+# Product/business specifications — kept local, never published
+CommissionOS_Product_Specification*.md
+CommissionOS_Production_Spec*.md

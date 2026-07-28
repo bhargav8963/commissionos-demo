@@ -79,11 +79,10 @@ Errors are RFC 7807 problem+json.
 | `ledger.js` | Append-only hash-chained ledger + verification |
 | `public/` | Frontend (vanilla JS, no build step) |
 | `commissionos_mock.html` | Original static design mock (reference only) |
-| `CommissionOS_Product_Specification*.md` | Product specs; `CommissionOS_Production_Spec_v3.md` is the build plan |
 
 ### Not built yet
 
-These are later milestones in `CommissionOS_Production_Spec_v3.md`, not defects.
+These are later milestones on the roadmap, not defects.
 The UI shows them as placeholders that say so: the edge gateway agent (M3 — the
 simulator stands in), the installable offline PWA with photo capture (M4), and
 the PDF commissioning record, template library and gateway claim/discovery flows
